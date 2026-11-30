@@ -7,7 +7,7 @@ import { Cine } from '../../web/cine.js';
 import { Flat2D } from '../../web/flat2d.js';
 import { POSE } from '../../web/roles.js';
 import { sstep, clamp, lerp } from '../../web/motion.js';
-import { installActing, keys, faceK, makeSky, dynamicCam, makeRenderer, makeAccents, withAccent } from '../../web/studio.js';
+import { installActing, keys, faceK, makeSky, dynamicCam, makeRenderer, makeAccents, withAccent, EZ } from '../../web/studio.js';
 import { WORDS } from './words.js';
 import { ENERGY } from './energy.js';
 import { DOCK, buildHarbor, ironBoat, woodBoat, arrow, bathtub, banner, hullGeo } from './world.js';
@@ -16,6 +16,8 @@ const W = (t, a, b) => t >= a && t < b;
 const XRAY = (t) => t >= 30.02 && t < 44.62;
 R.localClippingEnabled = true;
 const P = (k) => (typeof POSE[k] === 'function' ? POSE[k](Flat2D.T || 0) : POSE[k]);
+// smooth hammer cycle (never two frozen poses): slow wind-up, fast accelerating strike; k = 1 at the top, 0 at the hit (hits land on t = n / rate)
+const swing = (t, rate) => { const u = (t * rate) % 1; return u < 0.72 ? EZ.out(u / 0.72) : 1 - ((u - 0.72) / 0.28) ** 2; };
 
 // =================== CAST (dressed for the topic: 1890s harbour) ===================
 installActing();
@@ -201,8 +203,8 @@ function setup(t, camPos) {
     FERRYMAN.update(cr({ e: 1, ...(t < 12.76 ? { armL: [40, -60], armR: [100, 30], prop: 'paddle', propHand: 'R' } : jump < 1 ? P('flail') : { ...P('panic'), hop: 0 }), face: t < 12.4 ? 'calm' : t < 12.76 ? 'worried' : 'panic', legOut: jump > 0 && jump < 1 ? 30 : 0 }), camPos); if (FERRYMAN.shadow) FERRYMAN.shadow.visible = jump >= 1; }
   // ======== G 13.6 - 16.28  "he hammered a new one together out of iron plates": the hull grows stern-to-bow over its ribs ========
   if (W(t, 13.6, 16.28)) { const g = sstep(13.7, 16.0, t); CLIP.constant = -5.65 + g * 4.9; RIBS.visible = true; const tz = lerp(-4.9, -1.4, g);
-    TOBIAS.place(-4.35, DOCK, tz); const ph = (t * 4.2) % 1, HIT = ph > 0.55;
-    TOBIAS.update({ e: 1, armL: HIT ? [74, 4] : [165, 24], armR: [40, -125], lean: HIT ? 10 : -4, bend: HIT ? 20 : -14, tilt: HIT ? -8 : 6, squash: HIT ? 0.09 : -0.03, prop: 'hammer', propHand: 'L', propFront: true, turn: -0.35, sweat: t * 2, noIdle: true, noAcc: true, face: HIT ? { eyes: 'squeeze', mouth: 'teeth', brow: -0.9 } : { eyes: 'stare', mouth: 'psycho', brow: -0.4, look: [-0.8, 0.4] } }, camPos); }
+    TOBIAS.place(-4.35, DOCK, tz); const k = swing(t, 4.2), HIT = k < 0.35;
+    TOBIAS.update({ e: 1, armL: [lerp(74, 165, k), lerp(4, 24, k)], armR: [40, -125], lean: lerp(10, -4, k), bend: lerp(20, -14, k), tilt: lerp(-8, 6, k), squash: lerp(0.09, -0.03, k), prop: 'hammer', propHand: 'L', propFront: true, turn: -0.35, sweat: t * 2, noIdle: true, noAcc: true, face: HIT ? { eyes: 'squeeze', mouth: 'teeth', brow: -0.9 } : { eyes: 'stare', mouth: 'psycho', brow: -0.4, look: [-0.8, 0.4] } }, camPos); }
   // ======== H 16.28 - 17.9  "The whole harbor came to watch it sink": the town floods in, points and laughs; IT'LL SINK! ========
   if (W(t, 16.28, 17.9)) { const SPOTS = [[-7.3, -1.4], [-7.9, -2.3], [-7.4, -3.3], [-8.1, -4.1], [-7.6, -5.0], [-4.7, -1.5], [-4.1, -2.3], [-4.6, -3.3], [-3.9, -4.1], [-4.4, -5.0], [-3.8, -1.0]];
     const who = CROWD.filter((c) => c !== FERRYMAN); who.forEach((c, i) => { const [x, z] = c === KID ? [-4.55, -0.75] : SPOTS[i % SPOTS.length]; const arr = sstep(16.28 + i * 0.04, 16.84 + i * 0.04, t), side = x < -6 ? -1 : 1; c.place(x + side * (1 - arr) * 6, DOCK, z);
@@ -238,9 +240,9 @@ function setup(t, camPos) {
   // ======== SCIENCE (x-ray water) 30.02 - 44.62 ========
   if (XRAY(t)) sci(t, camPos);
   // ======== P 44.62 - 46.32  "Barnaby started building in iron": KING OF IRON — and he hammers his thumb ========
-  if (W(t, 44.62, 46.32)) { IRONPATCH.visible = true; BARN.o.apron = '#7a4a2a'; BARN.place(Y.x - 0.25, DOCK, Y.z + 2.55); const ouch = t > 45.74, ph = (t * 4.6) % 1;
-    BARN.update({ e: 1, ...(ouch ? { armR: [40, -40], armL: [150, -160], hop: Math.abs(Math.sin(t * 14)) * 18, tilt: 10 * Math.sin(t * 20), legOut: 16 } : { armR: ph > 0.55 ? [72, 4] : [160, 20], armL: [70, -10], lean: ph > 0.55 ? -8 : 4, bend: ph > 0.55 ? 16 : -10 }), prop: 'hammer', propHand: 'R', propFront: true, steam: ouch ? 1 : 0, noIdle: true, noAcc: !ouch,
-      face: ouch ? { eyes: 'squeeze', mouth: 'scream', brow: 1.3 } : { eyes: 'stare', mouth: 'teeth', brow: -0.7, look: [0.6, 0.6] }, tint: ouch ? ['#e8402a', 0.2] : undefined }, camPos);
+  if (W(t, 44.62, 46.32)) { IRONPATCH.visible = true; BARN.o.apron = '#7a4a2a'; BARN.place(Y.x - 0.25, DOCK, Y.z + 2.55); const ouch = t > 45.74, k = swing(t, 4.6);
+    BARN.update({ e: 1, ...(ouch ? { armR: [40, -40], armL: [150, -160], hop: Math.abs(Math.sin(t * 14)) * 18, tilt: 10 * Math.sin(t * 20), legOut: 16 } : { armR: [lerp(72, 160, k), lerp(4, 20, k)], armL: [70, -10], lean: lerp(-8, 4, k), bend: lerp(16, -10, k), tilt: lerp(-5, 4, k), squash: lerp(0.06, -0.03, k) }), prop: 'hammer', propHand: 'R', propFront: true, steam: ouch ? 1 : 0, noIdle: true, noAcc: !ouch,
+      face: ouch ? { eyes: 'squeeze', mouth: 'scream', brow: 1.3 } : k < 0.3 ? { eyes: 'squeeze', mouth: 'teeth', brow: -0.9 } : { eyes: 'stare', mouth: 'teeth', brow: -0.7, look: [0.6, 0.6] }, tint: ouch ? ['#e8402a', 0.2] : undefined }, camPos);
     HOTBAR.visible = true; HOTBAR.position.copy(Y).add(V(0.45, 1.03, 2.75)); }
   else BARN.o.apron = null;
   // ======== Q 46.32 - 48.06  "Tobias started charging him rent": FORGE FOR RENT — coins, one by one, into Tobias's palm ========
@@ -294,7 +296,7 @@ function fx(t) {
   B.sawdust.update(t, 6.84, () => SAW.localToWorld(V(-0.55, -0.05, 0)), 0.3, W(t, 6.84, 7.32));
   B.splashS.update(t, 7.64, V(3.4, 0.1, 5.4), 0, W(t, 7.64, 8.08)); B.s4.update(t, 9.5, hamR, 0, W(t, 9.5, 10.4));
   B.bubbles2.update(t, 12.9, () => OLDF.position.clone().add(V(0, 0.2, 0)), 0.35, W(t, 12.9, 13.6));
-  B.build.update(t, 13.7, hamL, 0.238, W(t, 13.7, 16.2));
+  B.build.update(t, 58 / 4.2, hamL, 1 / 4.2, W(t, 13.7, 16.2));
   B.tears.update(t, 20.5, () => BARN.headWorld(), 0.5, W(t, 20.5, 21.4));
   B.splash.update(t, 22.94, V(-1.4, 0.05, 6.6), 0, W(t, 22.94, 23.86)); B.bubbles3.update(t, 23.0, () => BAR.position.clone(), 0.3, W(t, 23.86, 25.6)); B.sand.update(t, 25.5, V(-1.4, -6.9, 6.6), 0, W(t, 25.5, 25.68));
   B.dust2.update(t, 26.44, () => IRON.position.clone().add(V(0, -1.0, -2.0)), 0.2, W(t, 26.44, 26.94));
@@ -308,7 +310,7 @@ function fx(t) {
 // =================== CAMERA (cuts on the words, living push-ins, crash zooms) ===================
 const CINE = new Cine({ blend: 0.6 });
 const shot = (t0, t1, o) => CINE.shot(t0, t1, { cut: true, ease: 'inOut', shake: 0.1, push: 1.18, ...o });
-const pov = (t0, t1, from, at, o = {}) => shot(t0, t1, { rig: 'pov', from, at, fov: 40, push: 1.0, drift: [0, 0], ...o });
+const pov = (t0, t1, from, at, o = {}) => shot(t0, t1, { rig: 'pov', from, at, fov: 40, push: 1.04, drift: [0.012, -0.008], ...o });
 const L = (a, b, t0, t1) => (t) => a.clone().lerp(b, sstep(t0, t1, t));
 const bH = (dy = -0.3) => () => BARN.headWorld().add(V(0, dy, 0));
 function camera() {
@@ -347,7 +349,7 @@ function camera() {
   shot(37.16, 39.54, { rig: 'push', at: () => FLOAT.clone().add(V(0.4, 0.6, 0.3)), size: 6.2, az: 10, el: 6, fov: 38, push: 1.1 });                                    // a whole BATHTUB
   shot(39.54, 42.82, { rig: 'push', at: () => FLOAT.clone().add(V(0.2, -0.6, 0.3)), size: 5.4, az: -12, el: 4, fov: 38, push: 1.15 });                                 // pushes back harder
   shot(42.82, 44.62, { rig: 'push', at: () => FLOAT.clone().add(V(-1.3, -0.1, 0.9)), size: 3.2, az: -32, el: 10, fov: 36, push: 1.12, zoomK: [[43.94, 1.12, 0.1]] });  // shape, not material
-  pov(44.62, 46.32, L(V(Y.x - 0.1, DOCK + 1.8, Y.z + 5.4), V(Y.x - 0.2, DOCK + 1.6, Y.z + 6.0), 44.62, 45.3), L(V(Y.x + 0.2, DOCK + 3.9, Y.z - 2.4), V(Y.x - 0.1, DOCK + 1.25, Y.z + 2.6), 44.7, 45.3), { fov: 46, zoomK: [[45.74, 1.25, 0.08]] });   // building in iron — thumb!
+  pov(44.62, 46.32, L(V(Y.x - 0.1, DOCK + 1.8, Y.z + 5.4), V(Y.x - 0.2, DOCK + 1.6, Y.z + 6.0), 44.62, 45.3), L(V(Y.x + 0.2, DOCK + 3.9, Y.z - 2.4), V(Y.x - 0.1, DOCK + 1.25, Y.z + 2.6), 44.7, 45.3), { fov: 46, push: 1.16, drift: [0.02, -0.012], zoomK: [[45.74, 1.25, 0.08]] });   // building in iron — thumb!
   shot(46.32, 48.2, { rig: 'push', at: () => V(S.x + 0.97, DOCK + 1.55, S.z + 2.25), size: 3.3, az: 0, el: 4, fov: 36, push: 1.16 });                                  // rent
 }
 
@@ -361,6 +363,7 @@ const look = (t, cpos) => { SKY.update(cpos, false, composer.grade); const tg = 
 const camOf = dynamicCam(CINE);
 makeRenderer({ CINE, camOf, setup, fx, look, composer, DURATION, minY: -20, impacts: [0.3, 0.68, 1.26, 2.46, 9.5, 22.94, 25.5, 27.4, 45.74] });
 window.__d = () => ({ TOBIAS, BARN, cam, scene, CINE, IRON });
+window.__camAt = (f) => { const t = f / 30, S = CINE.shots; let i = 0; while (i < S.length - 1 && t >= S[i + 1].t0) i++; return { ...camOf(i, t), shot: i }; };
 (async () => {
   await loadModels(['boulder_01', 'rock_moss_set_01', 'wooden_crate_01']);
   await sky('kloofendal_48d_partly_cloudy_puresky', { env: 0.8 });
