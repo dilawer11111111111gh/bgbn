@@ -72,9 +72,9 @@ export function dynamicCam(CINE) {
     return { pos: pos.toArray(), look: look.toArray(), fov, roll: (c.roll * Math.PI) / 180 }; };
 }
 
-export function makeRenderer({ CINE, camOf, setup, fx, look, composer, DURATION, FPS = 30, impacts = [], flash = () => 0 }) {
+export function makeRenderer({ CINE, camOf, setup, fx, look, composer, DURATION, FPS = 30, impacts = [], flash = () => 0, minY = 0.3 }) {
   const OUT = document.createElement('canvas'); OUT.width = R.domElement.width; OUT.height = R.domElement.height; const OG = OUT.getContext('2d'); window.__R = { domElement: OUT }; const DIS = 0.16;
-  const renderWith = (t, c) => { for (const h of impacts) { const d = t - h; if (d > 0 && d < 0.4) { const a = 0.06 * Math.exp(-d * 10); c.pos[0] += a * Math.sin(d * 70); c.pos[1] += a * Math.cos(d * 55); } } if (c.pos[1] < 0.3) c.pos[1] = 0.3; setCam(c); setup(t, cam.position.clone()); look(t, cam.position); fx(t); composer.render(); };
+  const renderWith = (t, c) => { for (const h of impacts) { const d = t - h; if (d > 0 && d < 0.4) { const a = 0.06 * Math.exp(-d * 10); c.pos[0] += a * Math.sin(d * 70); c.pos[1] += a * Math.cos(d * 55); } } if (c.pos[1] < minY) c.pos[1] = minY; setCam(c); setup(t, cam.position.clone()); look(t, cam.position); fx(t); composer.render(); };
   window.renderFrame = function (f) {
     const t = f / FPS; const shots = CINE.shots; let i = 0; while (i < shots.length - 1 && t >= shots[i + 1].t0) i++;
     const nb = shots[i + 1] && Math.abs(t - shots[i + 1].t0) < DIS / 2 ? i + 1 : (Math.abs(t - shots[i].t0) < DIS / 2 && i > 0 ? i : -1);
