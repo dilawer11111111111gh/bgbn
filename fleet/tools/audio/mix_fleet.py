@@ -2,12 +2,14 @@
 import sys, subprocess, numpy as np
 SR = 48000
 CUE, VOICE, OUT = sys.argv[1:4]
+import os; NO_SFX = os.environ.get('NO_SFX') == '1'   # the user asked: no sound effects — voice + music only
 def load(fn):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', fn, '-f', 'f32le', '-ac', '2', '-ar', str(SR), '-'], capture_output=True, check=True).stdout
     return np.frombuffer(raw, np.float32).reshape(-1, 2).copy()
 db = lambda d: 10 ** (d / 20)
 voice = load(VOICE); DUR = 48.06; N = int(DUR * SR); V = np.zeros((N, 2), np.float32); V[:min(N, len(voice))] = voice[:N]; mix = np.zeros_like(V)
 def put(clip, t0, g, dur=None, off=0.0, fin=0.01, fout=0.08):
+    if NO_SFX: return
     a = int(t0 * SR); seg = clip[int(off * SR):]
     if dur: seg = seg[:int(dur * SR)]
     seg = seg.copy(); L = len(seg)
