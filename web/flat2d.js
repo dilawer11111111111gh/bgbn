@@ -58,7 +58,7 @@ export class Flat2D {
   place(x, y, z) { this.pos.set(x, y, z); return this; }
   // world position of a point in arm space (this.handL / this.handR, or a prop point via propPt) from the last draw — lets 3D props meet the 2D hands
   toWorld(pt) { const m = this.armM; if (!m || !pt) return this.pos.clone(); const q = m.transformPoint(new DOMPoint(pt[0], pt[1])); const w = this.mesh.geometry.parameters.width, hh = this.mesh.geometry.parameters.height, ry = this.mesh.rotation.y;
-    const u = q.x / this.cw - 0.5, v = 1 - q.y / this.ch; return this.mesh.position.clone().add(new THREE.Vector3(Math.cos(ry) * u * w, v * hh, -Math.sin(ry) * u * w)); }
+    const u = q.x / this.cw - 0.5, v = 1 - q.y / this.ch; this.mesh.updateMatrixWorld(true); return this.mesh.localToWorld(new THREE.Vector3(u * w, v * hh, 0)); }
   propPt(hd, px, py, sc = 1.45) { if (!hd) return null; const a = -(hd.ang || 0) * Math.PI / 180, x = px * sc, y = py * sc; return [hd[0] + x * Math.cos(a) - y * Math.sin(a), hd[1] + x * Math.sin(a) + y * Math.cos(a)]; }
   // ALIVE layer (always on): blinks, eye darts, breathing, tiny head motion. Flat2D.T = current time (set once per frame).
   alive(p) {
@@ -94,13 +94,14 @@ export class Flat2D {
       bob: (p.bob || 0) + (Flat2D.HOLD ? 0.6 : 2.2) * breathe - ON * 10, hop: (p.hop || 0), tilt: (p.tilt || 0) + (Flat2D.HOLD ? 0 : 3 * Math.sin(t * 0.8 + sd)) + ON * 9 * (sd % 2 > 1 ? 1 : -1) + E * 2 * Math.sin(t * 5 + sd),
       squash: (p.squash || 0) + Math.min(0.06, ON * 0.08), lean: (p.lean || 0) + (Flat2D.HOLD ? 0 : 1.5 * Math.sin(t * 0.7 + sd)), hatOff: (p.hatOff || 0) + ON * 8 + Math.max(0, p.hop || 0) * 0.55 + Math.max(0, -(p.squash || 0)) * 160, headLag: (p.headLag || 0) + (p.lean || 0) * 0.6 };
   }
-  headWorld() { return this.pos.clone().add(new THREE.Vector3(0, this.h * (this.o.bust ? 0.5 : 0.76), 0)); }
+  headWorld() { const y = this.h * (this.o.bust ? 0.5 : 0.76); if (this.mesh.scale.y !== 1 || this.mesh.rotation.z !== 0) { this.mesh.updateMatrixWorld(true); const q = this.mesh.localToWorld(new THREE.Vector3(0, y, 0)); return q.sub(this.mesh.position).add(this.pos); } return this.pos.clone().add(new THREE.Vector3(0, y, 0)); }
   bodyWorld() { return this.pos.clone().add(new THREE.Vector3(0, this.h * (this.o.bust ? 0.35 : 0.5), 0)); }
   update(p = {}, cam) {
     p = this.alive(p); this.draw(p); this.tex.needsUpdate = true;
     this.mesh.position.copy(this.pos); this.mesh.visible = !p.hide;
     if (cam && this.o.front) { const d = cam.clone().sub(this.pos).setY(0).normalize().multiplyScalar(this.o.front); this.mesh.position.add(d); }   // riders / passengers: pulled toward the camera so they never sink into the vehicle
     if (cam) this.mesh.rotation.y = Math.atan2(cam.x - this.pos.x, cam.z - this.pos.z);
+    if ('st' in p || 'sx' in p || 'rz' in p) { const st = p.st || 0; this.mesh.scale.set((p.sx || 1) / Math.sqrt(Math.max(0.2, 1 + st)), Math.max(0.2, 1 + st), 1); this.mesh.rotation.z = -(p.rz || 0) * Math.PI / 180; }
     if (this.shadow) { this.shadow.position.set(this.pos.x, this.pos.y + 0.012, this.pos.z); this.shadow.visible = !p.hide; const k = 1 - Math.min(0.5, (p.hop || 0) / 300); this.shadow.scale.set(k, k, k); }
   }
   // wobbly closed outline through points [[x,y],...]
@@ -222,6 +223,12 @@ export class Flat2D {
     else if (kind === 'spear') { box(-4, -300, 8, 330, '#8a5a32'); g.fillStyle = '#c8ccd4'; g.beginPath(); g.moveTo(-12, -296); g.lineTo(0, -350); g.lineTo(12, -296); g.closePath(); g.fill(); g.stroke(); g.fillStyle = o_pen(this.o); g.beginPath(); g.moveTo(4, -290); g.lineTo(40, -276); g.lineTo(4, -262); g.closePath(); g.fill(); g.stroke(); }
     else if (kind === 'sword') { box(-5, -12, 10, 34, '#5a3a22'); box(-26, -22, 52, 10, '#9aa0aa'); g.fillStyle = '#dfe4ea'; g.beginPath(); g.moveTo(-7, -22); g.lineTo(-7, -170); g.lineTo(0, -188); g.lineTo(7, -170); g.lineTo(7, -22); g.closePath(); g.fill(); g.stroke(); }
     else if (kind === 'stick') { box(-4, -110, 8, 120, '#c8a070'); g.fillStyle = '#f4f0e6'; g.beginPath(); g.arc(0, -112, 9, 0, 7); g.fill(); g.stroke(); }
+    else if (kind === 'rod') { g.lineWidth = 6; g.strokeStyle = '#7a4a22'; g.beginPath(); g.moveTo(0, 30); g.quadraticCurveTo(10, -150, 120, -300); g.stroke(); g.lineWidth = 2; g.strokeStyle = '#f6f0e0'; g.beginPath(); g.moveTo(120, -300); g.lineTo(150, 40); g.stroke(); g.fillStyle = '#e8402a'; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.arc(150, 46, 10, 0, 7); g.fill(); g.stroke(); g.lineWidth = 4; }
+    else if (kind === 'fan') { box(-5, -8, 10, 60, '#8a5a32'); g.fillStyle = '#f6f2ea'; g.beginPath(); g.moveTo(0, -4); for (let k = 0; k <= 6; k++) { const a = -Math.PI / 2 - 0.85 + k * 0.283; g.lineTo(Math.cos(a) * 120, -4 + Math.sin(a) * 120); } g.closePath(); g.fill(); g.stroke(); g.strokeStyle = 'rgba(42,24,16,0.45)'; g.lineWidth = 2.5; for (let k = 1; k < 6; k++) { const a = -Math.PI / 2 - 0.85 + k * 0.283; g.beginPath(); g.moveTo(0, -4); g.lineTo(Math.cos(a) * 112, -4 + Math.sin(a) * 112); g.stroke(); } g.lineWidth = 4; g.strokeStyle = INK; }
+    else if (kind === 'bow') { g.strokeStyle = INK; g.lineWidth = 13; g.beginPath(); g.arc(-40, 0, 150, -1.0, 1.0); g.stroke(); g.strokeStyle = '#8a5a32'; g.lineWidth = 8; g.beginPath(); g.arc(-40, 0, 150, -1.0, 1.0); g.stroke(); g.strokeStyle = '#f6f0e0'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(-40 + Math.cos(-1) * 150, Math.sin(-1) * 150); g.lineTo(-40 + Math.cos(1) * 150, Math.sin(1) * 150); g.stroke(); g.lineWidth = 4; g.strokeStyle = INK; }
+    else if (kind === 'torch') { box(-6, -40, 12, 130, '#6a4a2a'); const T = Flat2D.T || 0; for (const [c, r, dy] of [['#e8402a', 34, 0], ['#f2a02a', 25, 6], ['#fff2a0', 14, 10]]) { g.fillStyle = c; g.beginPath(); g.moveTo(-r, -40); g.quadraticCurveTo(-r, -40 - r * 1.3 - dy, Math.sin(T * 13) * 8, -40 - r * 2.6 - dy); g.quadraticCurveTo(r, -40 - r * 1.3 - dy, r, -40); g.closePath(); g.fill(); } }
+    else if (kind === 'featherSack') { g.fillStyle = '#c8a060'; g.beginPath(); g.ellipse(10, 40, 70, 82, 0.2, 0, 7); g.fill(); g.stroke(); for (let k = 0; k < 7; k++) { const a = -2.2 + k * 0.32; g.fillStyle = ['#f6f2ea', '#e8402a', '#2a8ad8', '#f6f2ea', '#4ab84a', '#f2c63a', '#f6f2ea'][k]; g.save(); g.translate(10 + Math.cos(a) * 56, -20 + Math.sin(a) * 30); g.rotate(a + Math.PI / 2); g.beginPath(); g.ellipse(0, -36, 13, 40, 0, 0, 7); g.fill(); g.stroke(); g.restore(); } }
+    else if (kind === 'cup') { g.fillStyle = '#f6f2ea'; g.beginPath(); g.moveTo(-26, -40); g.lineTo(26, -40); g.lineTo(20, 4); g.lineTo(-20, 4); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#2a7ae8'; g.fillRect(-22, -30, 44, 8); g.strokeStyle = 'rgba(255,255,255,0.8)'; g.lineWidth = 3; const T = Flat2D.T || 0; for (const x of [-8, 8]) { g.beginPath(); g.moveTo(x, -48); g.quadraticCurveTo(x + 10 * Math.sin(T * 4 + x), -66, x, -86); g.stroke(); } g.lineWidth = 4; g.strokeStyle = INK; }
     else if (kind === 'sign') { box(-4, -150, 8, 170, '#8a5a32'); g.fillStyle = '#f6d84a'; g.beginPath(); g.roundRect(-70, -230, 140, 90, 10); g.fill(); g.stroke(); g.fillStyle = INK; g.font = 'bold 40px "DejaVu Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.o.signText || 'FIRST!', 0, -184); }
     else if (kind === 'club') { g.scale(1 / 1.45, 1 / 1.45); box(-6, -40, 12, 90, '#2a2a30'); g.fillStyle = '#c8ccd4'; g.beginPath(); g.roundRect(-4, 40, 8, 300, 4); g.fill(); g.stroke();   // golf driver: grip + steel shaft + big round head
       g.fillStyle = '#2a2a34'; g.beginPath(); g.ellipse(26, 354, 46, 28, -0.25, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#e8e8ee'; g.beginPath(); g.ellipse(36, 354, 22, 14, -0.25, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.ellipse(12, 342, 18, 7, -0.25, 0, 7); g.fill(); }
@@ -516,6 +523,20 @@ export class Flat2D {
       g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(-w * 0.86, yt - 30, 8, 46);
       for (const [x, y, c] of [[-w, yt - 44, '#e8302a'], [-w * 0.5, yt - 36, '#2a7ae8'], [0, yt - 56, '#e8302a'], [w * 0.5, yt - 36, '#2a7ae8'], [w, yt - 44, '#e8302a']]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.stroke(); }
       for (const [x, c] of [[-w * 0.5, '#2ab86a'], [0, '#e8302a'], [w * 0.5, '#2ab86a']]) { g.fillStyle = c; g.beginPath(); g.ellipse(x, (yb + yt) / 2 + 2, 11, 8, 0, 0, 7); g.fill(); g.stroke(); }
+    } else if (o.hat === 'plumecap') {   // soft round cap with a long sweeping feather (the clever general)
+      g.beginPath(); g.ellipse(0, -r * 0.7, r * 0.98, r * 0.5, 0, Math.PI, 0); g.closePath(); g.fill(); g.stroke(); hl(-r * 0.6, -r * 1.05, 14, 30);
+      g.fillStyle = o.band; g.fillRect(-r * 0.98, -r * 0.74, r * 1.96, 16); g.strokeRect(-r * 0.98, -r * 0.74, r * 1.96, 16);
+      if (o.plume !== false) { g.fillStyle = o.plume || '#f6f2ea'; g.beginPath(); g.moveTo(r * 0.5, -r * 0.95); g.bezierCurveTo(r * 0.9, -r * 2.1, r * 2.0, -r * 1.9, r * 2.3, -r * 1.3); g.bezierCurveTo(r * 1.8, -r * 1.55, r * 1.0, -r * 1.5, r * 0.7, -r * 0.85); g.closePath(); g.fill(); g.stroke();
+      g.strokeStyle = 'rgba(42,24,16,0.4)'; g.lineWidth = 2.5; for (let k = 0; k < 6; k++) { const u = 0.15 + k * 0.14; g.beginPath(); g.moveTo(r * (0.6 + 1.6 * u), -r * (1.1 + 0.6 * u)); g.lineTo(r * (0.6 + 1.6 * u) + 16, -r * (1.1 + 0.6 * u) - 22); g.stroke(); } g.strokeStyle = INK; g.lineWidth = 4.5; }
+    } else if (o.hat === 'advisor') {    // tall stiff advisor's hat with side wings (the sneaky rival)
+      g.beginPath(); g.moveTo(-r * 0.62, -r * 0.72); g.lineTo(-r * 0.5, -r * 1.9); g.lineTo(r * 0.5, -r * 1.9); g.lineTo(r * 0.62, -r * 0.72); g.closePath(); g.fill(); g.stroke(); hl(-r * 0.4, -r * 1.8, 12, 90);
+      for (const s of [-1, 1]) { g.beginPath(); g.roundRect(s > 0 ? r * 0.55 : -r * 1.45, -r * 1.42, r * 0.9, 18, 8); g.fill(); g.stroke(); }
+      g.fillStyle = o.band; g.fillRect(-r * 0.62, -r * 0.92, r * 1.24, 18); g.strokeRect(-r * 0.62, -r * 0.92, r * 1.24, 18);
+    } else if (o.hat === 'straw') {      // floppy straw hat with stray straws (scarecrows)
+      g.fillStyle = o.hatCol || '#e8c050'; g.beginPath(); g.ellipse(0, -r * 0.72, r * 1.5, 20, -0.06, 0, 7); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(-r * 0.6, -r * 0.74); g.quadraticCurveTo(-r * 0.55, -r * 1.45, 0, -r * 1.42); g.quadraticCurveTo(r * 0.6, -r * 1.4, r * 0.62, -r * 0.74); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = o.band || '#c8402a'; g.fillRect(-r * 0.6, -r * 0.96, r * 1.22, 16); g.strokeRect(-r * 0.6, -r * 0.96, r * 1.22, 16);
+      g.strokeStyle = '#c89a2a'; g.lineWidth = 4; for (let k = 0; k < 9; k++) { const x = -r * 1.4 + k * r * 0.35; g.beginPath(); g.moveTo(x, -r * 0.7); g.lineTo(x + (k % 2 ? 8 : -6), -r * 0.7 + 26 + (k % 3) * 8); g.stroke(); } g.strokeStyle = INK; g.lineWidth = 4.5;
     } else if (o.hat === 'chef') {
       g.fillStyle = '#fff'; for (const [x, y, rr] of [[-50, -r - 40, 46], [0, -r - 62, 52], [50, -r - 40, 46]]) { g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); g.stroke(); }
       g.beginPath(); g.rect(-r * 0.78, -r - 30, r * 1.56, 52); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(-r * 0.76, -r - 34, r * 1.52, 20);
