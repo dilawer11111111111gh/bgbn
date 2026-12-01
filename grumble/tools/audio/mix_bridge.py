@@ -33,7 +33,9 @@ for t in (2.0, 8.54, 9.18): put(boom, t, -6, 1.2)
 for t in (1.92, 2.58, 30.76, 44.48): put(S('whoosh_fast_02'), t - 0.1, -14, 0.5)
 put(S('whoosh_fast_01'), 2.58, -15, 0.6)
 for t in (3.78,): put(thunk, t, -10, 0.4)
-put(S('medieval_crowd_cheer'), 6.85, -11, 3.0, fout=0.6)
+put(S('medieval_crowd_cheer'), 7.18, -11, 2.6, fout=0.6); put(S('whoosh_fast_03'), 6.92, -11, 0.4); put(S('cartoon_zip_pop'), 7.16, -8, 0.5); put(thunk, 1.37, -7, 0.4)
+for t in (3.34, 3.70, 4.06): put(S('metal_clang'), t, -17, 0.3)
+put(S('idea_ding'), 4.3, -14, 0.6); put(S('comedy_boing'), 23.86, -12, 0.6); put(S('steam_puff'), 7.95, -18, 0.3)
 put(S('swish_swipe_short'), 6.9, -12, 0.4)
 put(S('sword_unsheathe_ching'), 9.84, -14, 1.0)
 BEAT, B0 = 0.81, 11.58
@@ -43,7 +45,8 @@ while True:
     if t > 23.84: break
     if t >= 9.9: put(thud, t, -9 if t < 14.7 else -6, 0.35); put(thunk, t, -16 if t < 14.7 else -11, 0.3)
     n += 1
-for t in (18.3, 19.96, 20.6): put(S('comedy_boing'), t, -11, 0.6)
+for t in (18.3, 19.1, 19.96, 20.6): put(S('comedy_boing'), t, -11, 0.6)
+put(S('swish_swipe_short'), 36.6, -12, 0.3)
 put(S('tension_riser_short'), 22.16, -14, 1.6)
 put(S('record_scratch_panic'), 23.84, -9, 0.8)
 put(S('crowd_laugh'), 27.06, -15, 1.8)
