@@ -116,7 +116,8 @@ function setup(t, camPos) {
   Flat2D.T = t; Flat2D.E = 0; Flat2D.ON = 0; for (const c of PEOPLE) hide(c); setOff(SCARE); setOff(ARCH); SHADOWS.count = 0; ROCKS.count = 0;
   for (const o of [FISH, GROUNDFOG, CUP3, DRUM3, LID, BALE, ...HERO_ARROWS, Wd.arrowSign]) o.visible = false; Wd.decree.visible = false; Wd.daySign.visible = W(t, 12.04, 19.06);
   const mood = MOOD(t), night = mood === 'night';
-  LANT.userData.light.visible = night; LANT.userData.light.intensity = 26 * (1 + 0.08 * Math.sin(t * 9)); LANT.visible = night || t < 5.34;
+  const lantOff = W(t, 30.24, 35.42);   // the orbit + explainer shots pass right by the stern: no flare, no blown-out bale
+  LANT.userData.light.visible = night && !lantOff; LANT.userData.light.intensity = 26 * (1 + 0.08 * Math.sin(t * 9)); LANT.visible = (night || t < 5.34) && !lantOff;
   const inPal = W(t, 5.34, 12.04); PALL.forEach((Lg) => { Lg.visible = inPal; Lg.intensity = 5; });
   Wd.fortLights.forEach((Lg) => (Lg.visible = night));
   (Wd.flags || []).forEach((f, i) => { f.rotation.y = 0.25 * Math.sin(t * 3 + i); f.scale.x = 1 + 0.06 * Math.sin(t * 7 + i); }); (Wd.gateTorches || []).forEach((T, i) => { T.userData.flame.scale.set(0.55 + 0.08 * Math.sin(t * 15 + i), 0.85 + 0.12 * Math.sin(t * 12 + i), 1); T.userData.flame.visible = night || mood === 'dawn'; });
