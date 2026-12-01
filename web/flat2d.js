@@ -30,6 +30,7 @@ export const FACES = {
   idea: { eyes: 'wide', mouth: 'grin', brow: 1.2 }, awe: { eyes: 'wide', mouth: 'smallO', brow: 1.2 }, sleepy: { eyes: 'lid', lid: 0.82, mouth: 'line' }, deadpan: { eyes: 'lid', lid: 0.55, mouth: 'line' },
   dreamy: { eyes: 'lid', lid: 0.38, squint: 0.16, look: [0.3, -0.8], mouth: 'smile', brow: 0.4 }, determined: { eyes: 'lid', lid: 0.32, lidTilt: -0.25, squint: 0.15, mouth: 'flat', brow: -0.8 },
 };
+const o_pen = (o) => o.pennant || '#c8202a';
 const shade = (hex, k) => { const c = new THREE.Color(hex); c.multiplyScalar(k); return '#' + c.getHexString(); };
 // hand-drawn wobble: deterministic per character (no shimmer), tiny amplitude
 const wob = (seed, i, a = 1.6) => 0;   // clean style: perfectly smooth outlines (reference look)
@@ -218,6 +219,9 @@ export class Flat2D {
     else if (kind === 'twig' || kind === 'twig2') { g.rotate(R(hd.ang || 0)); g.strokeStyle = '#6a4424'; g.lineWidth = 10; g.beginPath(); if (kind === 'twig') { g.moveTo(-70, 0); g.lineTo(70, -6); g.moveTo(20, -3); g.lineTo(40, -26); } else { g.moveTo(-70, 0); g.lineTo(-6, -24); g.moveTo(6, -24); g.lineTo(70, 0); } g.stroke(); }
     else if (kind === 'pen') { box(-5, -10, 10, 60, '#2a5ad0'); }
     else if (kind === 'lantern') { box(-3, -10, 6, 30, '#3a3a3a'); g.fillStyle = '#ffd860'; g.beginPath(); g.roundRect(-22, 18, 44, 52, 8); g.fill(); g.stroke(); box(-26, 14, 52, 8, '#3a3a3a'); box(-26, 68, 52, 8, '#3a3a3a'); }
+    else if (kind === 'spear') { box(-4, -300, 8, 330, '#8a5a32'); g.fillStyle = '#c8ccd4'; g.beginPath(); g.moveTo(-12, -296); g.lineTo(0, -350); g.lineTo(12, -296); g.closePath(); g.fill(); g.stroke(); g.fillStyle = o_pen(this.o); g.beginPath(); g.moveTo(4, -290); g.lineTo(40, -276); g.lineTo(4, -262); g.closePath(); g.fill(); g.stroke(); }
+    else if (kind === 'sword') { box(-5, -12, 10, 34, '#5a3a22'); box(-26, -22, 52, 10, '#9aa0aa'); g.fillStyle = '#dfe4ea'; g.beginPath(); g.moveTo(-7, -22); g.lineTo(-7, -170); g.lineTo(0, -188); g.lineTo(7, -170); g.lineTo(7, -22); g.closePath(); g.fill(); g.stroke(); }
+    else if (kind === 'stick') { box(-4, -110, 8, 120, '#c8a070'); g.fillStyle = '#f4f0e6'; g.beginPath(); g.arc(0, -112, 9, 0, 7); g.fill(); g.stroke(); }
     else if (kind === 'sign') { box(-4, -150, 8, 170, '#8a5a32'); g.fillStyle = '#f6d84a'; g.beginPath(); g.roundRect(-70, -230, 140, 90, 10); g.fill(); g.stroke(); g.fillStyle = INK; g.font = 'bold 40px "DejaVu Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(this.o.signText || 'FIRST!', 0, -184); }
     else if (kind === 'club') { g.scale(1 / 1.45, 1 / 1.45); box(-6, -40, 12, 90, '#2a2a30'); g.fillStyle = '#c8ccd4'; g.beginPath(); g.roundRect(-4, 40, 8, 300, 4); g.fill(); g.stroke();   // golf driver: grip + steel shaft + big round head
       g.fillStyle = '#2a2a34'; g.beginPath(); g.ellipse(26, 354, 46, 28, -0.25, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#e8e8ee'; g.beginPath(); g.ellipse(36, 354, 22, 14, -0.25, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.ellipse(12, 342, 18, 7, -0.25, 0, 7); g.fill(); }
@@ -497,6 +501,21 @@ export class Flat2D {
     } else if (o.hat === 'hardhat') {
       g.beginPath(); g.moveTo(-r * 0.98, -r * 0.42); g.bezierCurveTo(-r * 1.0, -r * 1.32, r * 1.0, -r * 1.32, r * 0.98, -r * 0.42); g.closePath(); g.fill(); g.stroke();
       g.beginPath(); g.roundRect(-r * 1.15, -r * 0.48, r * 2.3, 16, 6); g.fill(); g.stroke(); g.beginPath(); g.roundRect(-14, -r * 1.12, 28, r * 0.66, 10); g.fill(); g.stroke(); hl(-r * 0.6, -r * 0.95, 14, 40);
+    } else if (o.hat === 'helmet') {   // medieval steel helmet: dome, centre ridge, riveted band, wide kettle brim, optional plume
+      if (o.plume) { g.fillStyle = o.plume; g.beginPath(); g.moveTo(-6, -r * 1.22); g.bezierCurveTo(-10, -r * 1.95, 70, -r * 2.05, 96, -r * 1.55); g.bezierCurveTo(60, -r * 1.7, 30, -r * 1.5, 10, -r * 1.2); g.closePath(); g.fill(); g.stroke(); g.fillStyle = o.hatCol; }
+      g.beginPath(); g.moveTo(-r * 1.0, -r * 0.52); g.bezierCurveTo(-r * 1.04, -r * 1.46, r * 1.04, -r * 1.46, r * 1.0, -r * 0.52); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.45)'; g.beginPath(); g.ellipse(-r * 0.44, -r * 1.0, 14, 30, -0.5, 0, 7); g.fill();
+      g.strokeStyle = INK; g.lineWidth = 3.5; g.beginPath(); g.moveTo(0, -r * 1.24); g.lineTo(0, -r * 0.6); g.stroke(); g.lineWidth = 4.5;
+      g.fillStyle = shade(o.hatCol, 0.78); g.beginPath(); g.roundRect(-r * 1.02, -r * 0.66, r * 2.04, 20, 6); g.fill(); g.stroke();
+      g.fillStyle = '#4a4e56'; for (let k = -4; k <= 4; k++) { g.beginPath(); g.arc(k * r * 0.22, -r * 0.56, 4.5, 0, 7); g.fill(); }
+      g.fillStyle = o.hatCol; g.beginPath(); g.ellipse(0, -r * 0.47, r * 1.34, 17, 0, 0, 7); g.fill(); g.stroke();
+    } else if (o.hat === 'crown') {    // the king's crown: red velvet cap + gold band with five points and gems
+      const w = r * 0.8, yb = -r * 0.84, yt = -r * 1.1, gold = o.hatCol || '#f2c22a';
+      g.fillStyle = o.band || '#c8202a'; g.beginPath(); g.ellipse(0, yt + 4, w * 0.92, r * 0.34, 0, Math.PI, 0); g.fill(); g.stroke();
+      g.fillStyle = gold; g.beginPath(); g.moveTo(-w, yb); g.lineTo(-w, yt - 44); g.lineTo(-w * 0.75, yt); g.lineTo(-w * 0.5, yt - 36); g.lineTo(-w * 0.25, yt); g.lineTo(0, yt - 56); g.lineTo(w * 0.25, yt); g.lineTo(w * 0.5, yt - 36); g.lineTo(w * 0.75, yt); g.lineTo(w, yt - 44); g.lineTo(w, yb); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(-w * 0.86, yt - 30, 8, 46);
+      for (const [x, y, c] of [[-w, yt - 44, '#e8302a'], [-w * 0.5, yt - 36, '#2a7ae8'], [0, yt - 56, '#e8302a'], [w * 0.5, yt - 36, '#2a7ae8'], [w, yt - 44, '#e8302a']]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.stroke(); }
+      for (const [x, c] of [[-w * 0.5, '#2ab86a'], [0, '#e8302a'], [w * 0.5, '#2ab86a']]) { g.fillStyle = c; g.beginPath(); g.ellipse(x, (yb + yt) / 2 + 2, 11, 8, 0, 0, 7); g.fill(); g.stroke(); }
     } else if (o.hat === 'chef') {
       g.fillStyle = '#fff'; for (const [x, y, rr] of [[-50, -r - 40, 46], [0, -r - 62, 52], [50, -r - 40, 46]]) { g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); g.stroke(); }
       g.beginPath(); g.rect(-r * 0.78, -r - 30, r * 1.56, 52); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillRect(-r * 0.76, -r - 34, r * 1.52, 20);
