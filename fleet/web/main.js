@@ -233,7 +233,7 @@ function camera() {
   pov(0, 2.48, L(V(-16, 7.5, 2), V(-7, 3.6, -8.5), 0, 2.48), L(V(-4, 1.2, -16), V(-1, 1.8, -22), 0, 2.48), { fov: 48 });                                                   // HOOK: twenty boats of scarecrows in the fog
   pov(2.48, 3.98, L(V(16, 1.6, -12), V(11, 2.8, -17), 2.48, 3.98), () => V(0, FORT_Y + 2, FORT_Z - 1), { fov: 50 });                                                         // the enemy fortress looms, torches, archers
   pov(3.98, 5.34, LK([4.6, 1.5, -2.4], [3.3, 1.5, -1.6], 3.98, 5.3), lead(2.05, 1.55, 0.1), { fov: 40, zoomK: [[4.7, 1.15, 0.08]] });                                       // he WANTED them to get shot
-  pov(5.34, 8.26, L(V(S.x + 0.6, S.y + 1.0, S.z + 4.5), V(S.x + 0.9, S.y + 2.7, S.z - 3.6), 5.34, 8.0), L(V(S.x, S.y + 2.8, S.z - 8), V(S.x + 0.5, S.y + 3.0, S.z - 7.9), 5.34, 8.0), { fov: 44 });   // the throne + decree
+  pov(5.34, 8.26, (t) => L(V(S.x + 0.6, S.y + 1.0, S.z + 4.5), V(S.x + 0.9, S.y + 2.7, S.z - 3.6), 5.34, 8.0)(t).add(V(0.1, 0.25, -2.6).multiplyScalar(Math.max(0, t - 8.0) ** 1.3)), L(V(S.x, S.y + 2.8, S.z - 8), V(S.x + 0.5, S.y + 3.0, S.z - 7.9), 5.34, 8.0), { fov: 44 });   // the throne + decree
   shot(8.26, 9.16, { rig: 'push', at: head(GEN, -0.45), size: 1.6, az: 12, el: 4, fov: 32, push: 1.1, zoomK: [[8.5, 1.3, 0.06]] });                                          // or lose his HEAD
   pov(9.16, 12.04, L(V(S.x + 3.5, S.y + 1.5, S.z + 9.5), V(S.x + 2.2, S.y + 1.6, S.z + 6.8), 9.16, 12.04), L(V(S.x - 2.2, S.y + 1.4, S.z + 1.4), V(S.x + 0.9, S.y + 1.7, S.z + 1.6), 9.16, 11.4), { fov: 44, zoomK: [[11.5, 1.12, 0.1]] });   // the feather heist
   pov(12.04, 14.62, L(V(2.6, 2.2, 3.6), V(1.8, 2.0, 2.6), 12.04, 14.62), () => V(0.1, 1.9, -1.0), { fov: 50 });                                                               // two days of fishing
@@ -251,7 +251,7 @@ function camera() {
   pov(38.96, 41.9, (t) => V(-10 + (t - 38.96) * 1.6, 7 - (t - 38.96) * 0.6, fleetPos(LEAD, t).z + 9), (t) => fleetPos(LEAD, t).clone().add(V(1, 1.0, 0)), { fov: 46 });     // sunrise: porcupine boats + counter
   shot(41.9, 43.44, { rig: 'push', at: head(GEN, -0.3), size: 2.0, az: 4, el: 3, fov: 34, push: 1.12 });                                                                     // THANKS FOR THE ARROWS!
   pov(43.44, 45.08, L(V(0.2, 2.0, 5.4), V(0.4, 1.8, 4.6), 43.44, 45.08), () => V(1.7, 1.4, 0.9), { fov: 46 });                                                                 // the rival faints off the dock
-  pov(45.08, 48.2, L(V(12, 3.5, FORT_Z + 18), V(4.9, FORT_Y + 1.9, FORT_Z + 2.4), 45.08, 46.9, 'out'), (t) => V(3.5, FORT_Y + 1.2, FORT_Z - 2).lerp(CMD.headWorld().add(V(0, -0.2, 0)), sstep(45.5, 46.9, t)), { fov: 44, zoomK: [[47.15, 1.3, 0.06]] });   // throwing rocks — BONK
+  pov(45.08, 48.2, (t) => L(V(12, 3.5, FORT_Z + 18), V(4.9, FORT_Y + 1.9, FORT_Z + 2.4), 45.08, 46.9, 'out')(t).add(V(-0.6, 0.1, -2.2).multiplyScalar(Math.max(0, t - 46.9) ** 1.3)), (t) => V(3.5, FORT_Y + 1.2, FORT_Z - 2).lerp(CMD.headWorld().add(V(0, -0.2, 0)), sstep(45.5, 46.9, t)), { fov: 44, zoomK: [[47.15, 1.3, 0.06]] });   // throwing rocks — BONK
 }
 
 // =================== RENDER (a different light for every place) ===================
