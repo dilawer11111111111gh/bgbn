@@ -75,7 +75,8 @@ export function buildWorld() {
     scene.add(mesh(new THREE.BoxGeometry(90, 0.3, 4), pbr('wood_planks_dirt', [20, 1], { tint: '#6a4a32' }), 0, FORT_Y - 0.15, FORT_Z - 3));
     W.towers = []; for (const x of [-44, -22, 0, 22, 44]) { const T = mesh(new THREE.BoxGeometry(5, 10, 5), stone, x, 7 + 5, FORT_Z - 2.5); scene.add(T); for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) scene.add(mesh(new THREE.BoxGeometry(0.8, 0.9, 0.8), stone, x + dx, 17.45, FORT_Z - 2.5 + dz));
       const roof = mesh(new THREE.ConeGeometry(4.2, 4, 4), std(0x6a1a20, { r: 0.6 }), x, 20.5, FORT_Z - 2.5); roof.rotation.y = Math.PI / 4; scene.add(roof); W.towers.push(T);
-      const bn = mesh(new THREE.PlaneGeometry(1.8, 4.2), std(0xa81e28, { side: THREE.DoubleSide }), x, 13, FORT_Z + 0.02, false); scene.add(bn); }
+      const bn = mesh(new THREE.PlaneGeometry(1.8, 4.2), std(0xa81e28, { side: THREE.DoubleSide }), x, 13, FORT_Z + 0.02, false); scene.add(bn);
+      for (const [dx, wy] of [[-1.7, 14.6], [1.7, 14.6], [-1.7, 10.4], [1.7, 10.4]]) { const wnd = mesh(new THREE.PlaneGeometry(0.55, 0.95), std(0xffb04a, { e: 0xff9a3a, ei: 2.2 }), x + dx, wy, FORT_Z + 0.03, false); scene.add(wnd); const arch = mesh(new THREE.CircleGeometry(0.275, 16, 0, Math.PI), std(0xffb04a, { e: 0xff9a3a, ei: 2.2 }), x + dx, wy + 0.475, FORT_Z + 0.03, false); scene.add(arch); } }
     scene.add(mesh(new THREE.BoxGeometry(6, 5, 0.6), dark, 0, 9.5, FORT_Z + 0.2));
     W.torches = []; for (let x = -42; x <= 42; x += 6) { const T = torch(); T.position.set(x + 3, FORT_Y, FORT_Z + 0.2); scene.add(T); W.torches.push(T); }
     W.fortLights = [-30, -10, 10, 30].map((x) => { const L = new THREE.PointLight(0xff8a3a, 0, 28, 1.6); L.position.set(x, FORT_Y + 2, FORT_Z + 2); scene.add(L); return L; }); }
@@ -98,6 +99,6 @@ export function buildWorld() {
   W.boatHome = W.boats.map((b, i) => V(-20 + (i % 10) * 4.4 + (Math.floor(i / 10) ? 2.2 : 0), 0.35, 4 + Math.floor(i / 10) * 5));
   // ---------- a small fishing spot on the dock end, the hammock/stool ----------
   W.stool = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.45, 12), pbr('wood_planks_dirt', [0.5, 0.5], { tint: '#8a5a32' }), 0.4, 1.35, -1.3); scene.add(W.stool);
-  W.fogLayers = []; const ft = fogTex(); for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(70, 9), new THREE.MeshBasicMaterial({ map: ft, color: 0x9aa8c8, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.position.set((r() - 0.5) * 30, 1.2 + r() * 2.5, 14 - i * 2.2); m.renderOrder = 5; m.userData.ph = r() * 6; scene.add(m); W.fogLayers.push(m); }
+  W.fogLayers = []; const ft = fogTex(); for (let i = 0; i < 26; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(70, 9), new THREE.MeshBasicMaterial({ map: ft, color: 0x9fb2bf, transparent: true, opacity: 0, depthWrite: false, fog: false, side: THREE.DoubleSide })); m.position.set((r() - 0.5) * 30, 1.2 + r() * 2.5, 14 - i * 2.2); m.renderOrder = 5; m.userData.ph = r() * 6; scene.add(m); W.fogLayers.push(m); }
   B.flush(scene); return W;
 }

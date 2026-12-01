@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { R, scene, cam, sun, hemi, V, pbr, std, mesh, sky, ready, Burst, PT, makeComposer, loadModels } from '../../web/realkit.js';
 import { Cine } from '../../web/cine.js';
-import { Flat2D } from '../../web/flat2d.js';
+import { Flat2D, FACES } from '../../web/flat2d.js';
 import { POSE } from '../../web/roles.js';
 import { sstep, clamp, lerp } from '../../web/motion.js';
 import { installActing, keys, faceK, makeSky, dynamicCam, makeRenderer, makeLip, EZ } from '../../web/studio.js';
@@ -28,7 +28,11 @@ const SCH = new Flat2D({ ...K, ...SCARECROW_O(1) }), SC2 = new Flat2D({ ...K2, .
 const PEOPLE = [GEN, KING, RIVAL, CMD, ...ROW, SCH, SC2];
 const hide = (c) => { c.mesh.visible = false; c.mesh.rotation.z = 0; c.mesh.scale.set(1, 1, 1); if (c.shadow) { c.shadow.visible = false; c.shadow.scale.set(1, 1, 1); } };
 const toCamObj = (o, d, camPos) => { const v = V(camPos.x - o.position.x, 0, camPos.z - o.position.z).normalize().multiplyScalar(d); o.position.add(v); };
-const act = (C, pose, camPos) => C.update({ e: 1, noIdle: true, noAcc: true, ...pose }, camPos);
+const CLOSED = { bigsmile: 'smile', laugh: 'smile', grin: 'smirk1', teeth: 'flat', scream: 'o', talk: 'line', yawn: 'line', psycho: 'smirk1' };
+const shut = (f, open) => { if (!f || open) return f; const o = typeof f === 'string' ? { ...(FACES[f] || FACES.neutral) } : { ...f }; if (!o.lip && CLOSED[o.mouth]) o.mouth = CLOSED[o.mouth]; return o; };
+// every character is ALIVE but never fidgety: slow breathing (body), a tiny head drift; big moves only when the story says so
+const act = (C, pose, camPos) => { const T = Flat2D.T || 0, sd = (C.o.seed || 1) * 1.37, br = Math.sin(T * 2.0 + sd), dr = Math.sin(T * 0.9 + sd * 2.3);
+  C.update({ e: 1, noIdle: true, noAcc: true, st: 0.012 * br, ...pose, tilt: (pose.tilt || 0) + 1.8 * dr, headLag: (pose.headLag || 0) + 1.2 * br, face: shut(pose.face, pose.open) }, camPos); };
 
 // ---- instanced card crowds (scarecrows in the boats, archers on the wall): a few drawn templates shared by many cards ----
 function cardSet(optsFn, NT, N, shadow = true) { const tpl = Array.from({ length: NT }, (_, k) => new Flat2D({ ...K2, ...optsFn(k) }));
@@ -48,7 +52,7 @@ const NB = 20, LEAD = 4, SLOTS = 60;
 const fleetPos = (i, t) => { const row = Math.floor(i / 10), x = -20 + (i % 10) * 4.4 + (row ? 2.2 : 0);
   if (MOOD(t) === 'day' && t < 38) return Wd.boatHome[i];                                      // moored at the dock (day)
   if (W(t, 14.62, 21.56)) return Wd.boatHome[i];                                                // night at the dock: loading
-  if (W(t, 21.56, 24.22)) return V(x, 0.35, lerp(-4, -12, (t - 21.56) / 2.66) - row * 5);           // rowing out into the fog
+  if (W(t, 21.56, 24.22)) return V(x, 0.35, lerp(-4, -16, EZ.out((t - 21.56) / 2.66)) - row * 5);           // rowing out into the fog
   if (W(t, 38.96, 45.08)) return V(x, 0.35, lerp(-12, -2, (t - 38.96) / 6.1) - row * 5);           // rowing home at dawn
   return V(x, 0.35, -16 - row * 5); };                                                             // in front of the fortress
 const homeOf = (i) => { const side = i < 10 ? -1 : 1, k = i % 5, row = Math.floor((i % 10) / 5); return V(side * (5.2 + k * 5.8), 0.35, 2.5 + row * 3.6); };
@@ -69,23 +73,23 @@ function build() {
   GROUNDFOG = new THREE.Mesh(new THREE.PlaneGeometry(6, 1.0), new THREE.MeshBasicMaterial({ map: canvasTex(256, 128, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { const x = (i * 53) % w, y = h * 0.3 + (i * 17) % (h * 0.3), r = 14 + (i % 5) * 6; const rg = g.createRadialGradient(x, y, 1, x, y, r); rg.addColorStop(0, 'rgba(255,255,255,0.9)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h); } }), color: 0xb8c6e0, transparent: true, opacity: 0, depthWrite: false, fog: false })); GROUNDFOG.renderOrder = 6; scene.add(GROUNDFOG);
   CUP3 = new THREE.Group(); { CUP3.add(mesh(new THREE.CylinderGeometry(0.07, 0.05, 0.09, 16), std(0xf6f2ea, { r: 0.3 }))); const tea = mesh(new THREE.CircleGeometry(0.06, 16), std(0x6a8a2a), 0, 0.04, 0, false); tea.rotation.x = -Math.PI / 2; CUP3.add(tea); } scene.add(CUP3);
   DRUM3 = new THREE.Group(); { DRUM3.add(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.32, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8202a, roughness: 0.45, side: THREE.DoubleSide }))); const sk = mesh(new THREE.CircleGeometry(0.27, 24), std(0xf6f0e0), 0, 0.16, 0, false); sk.rotation.x = -Math.PI / 2; DRUM3.add(sk); for (const y of [-0.16, 0.16]) DRUM3.add(mesh(new THREE.TorusGeometry(0.28, 0.02, 6, 24), std(0xf2c63a, { m: 0.7 }), 0, y, 0).rotateX(Math.PI / 2)); } scene.add(DRUM3);
-  LID = mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 28), std(0xd8dce4, { m: 0.7, r: 0.2, e: 0x5a6070, ei: 0.6 })); scene.add(LID);
+  LID = mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 28), std(0xd8dce4, { m: 0.7, r: 0.2, e: 0x5a6070, ei: 0.6 })); scene.add(LID);
   BALE = mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.1, 20), new THREE.MeshStandardMaterial({ map: Wd.boats[0].userData.straw.map, roughness: 1, emissive: 0x6a5020, emissiveIntensity: 0.5 })); BALE.rotation.z = Math.PI / 2; scene.add(BALE);
   Wd.arrowSign = counterBoard('ARROWS', 2.2, 1.2, '#1f8a7a'); scene.add(Wd.arrowSign);
 }
 // ---- stuck-arrow slots per boat (boat-local), side A faces the fortress (-z), side B the other way ----
 const SLOT = []; { let s = 7; const rr = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let b = 0; b < NB; b++) { const L = []; for (let i = 0; i < SLOTS * 2; i++) { const side = i < SLOTS ? -1 : 1; L.push({ x: -2.3 + rr() * 4.6, y: 0.15 + rr() * 1.55, z: side * (0.55 + rr() * 0.4), side, tilt: (rr() - 0.5) * 0.5, yaw: (rr() - 0.5) * 0.5, t: rr() }); } SLOT.push(L); } }
-function stuckArrows(t) { let nA = 0, nB = 0; if (t < 5.34) nA = SLOTS * 0.25 * sstep(4.4, 5.3, t); else if (W(t, 26.9, 38.96)) { nA = SLOTS * sstep(27.2, 31.8, t); nB = SLOTS * sstep(32.6, 38.9, t); } else if (t >= 38.96 && t < 45.08) { nA = SLOTS; nB = SLOTS; }
+function stuckArrows(t, camPos) { let nA = 0, nB = 0; if (t < 5.34) nA = SLOTS * 0.25 * sstep(4.4, 5.3, t); else if (W(t, 26.9, 38.96)) { nA = SLOTS * sstep(27.2, 31.8, t); nB = SLOTS * sstep(32.6, 38.9, t); } else if (t >= 38.96 && t < 45.08) { nA = SLOTS; nB = SLOTS; }
   let n = 0; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), PP = V(), one = V(1, 1, 1);
-  if (nA + nB > 0) for (let b = 0; b < NB; b++) { const boat = Wd.boats[b]; boat.updateMatrixWorld(true); for (const s of SLOT[b]) { if ((s.side < 0 && s.t * SLOTS >= nA) || (s.side > 0 && s.t * SLOTS >= nB)) continue; if (b === LEAD && (s.x > (t > 38.96 ? -0.6 : 0.9) || W(t, 32.96, 35.42))) continue; if (W(t, 41.9, 43.44) && (b === LEAD - 1 || b === LEAD + 1 || b === LEAD + 10)) continue;
+  if (nA + nB > 0) for (let b = 0; b < NB; b++) { const boat = Wd.boats[b]; if (camPos && b !== LEAD && boat.position.distanceTo(camPos) < 4.6) continue; boat.updateMatrixWorld(true); for (const s of SLOT[b]) { if ((s.side < 0 && s.t * SLOTS >= nA) || (s.side > 0 && s.t * SLOTS >= nB)) continue; if (b === LEAD && (s.x > (t > 38.96 ? -0.6 : 0.9) || W(t, 32.96, 35.42))) continue; if (W(t, 41.9, 43.44) && (b === LEAD - 1 || b === LEAD + 1 || b === LEAD + 10)) continue; if (W(t, 32.96, 35.42) && b === LEAD + 10) continue;
     E.set(0.42 + s.tilt, (s.side < 0 ? 0 : Math.PI) + s.yaw, 0); Q.setFromEuler(E); PP.set(s.x, s.y, s.z); M.compose(PP, Q, one); M.premultiply(boat.matrixWorld); ARROWS_STUCK.setMatrixAt(n++, M); } }
   ARROWS_STUCK.count = n; ARROWS_STUCK.instanceMatrix.needsUpdate = true; }
 // ---- the arrow storm: arcs from the wall into the boats ----
 const FLY = []; { let s = 11; const rr = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < 420; i++) FLY.push({ t0: i < 260 ? 26.6 + rr() * 3.4 : 30 + rr() * 8.7, ox: -40 + rr() * 80, b: Math.floor(rr() * NB), dx: (rr() - 0.5) * 4, dz: (rr() - 0.5) * 2, dur: 0.9 + rr() * 0.5 }); }
-function flyingArrows(t) { let n = 0; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), one = V(1, 1, 1), up = V(0, 0, 1);
+function flyingArrows(t, camPos) { let n = 0; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), one = V(1, 1, 1), up = V(0, 0, 1);
   if (W(t, 26.4, 38.96) || t < 5.34) for (const a of FLY) { let t0 = a.t0; if (t < 5.34) t0 = 3.6 + (a.t0 - 26.5) * 0.18; const u = (t - t0) / a.dur; if (u < 0 || u > 1) continue;
     const o = V(a.ox, FORT_Y + 1.4, FORT_Z + 0.6), e = fleetPos(a.b, t).clone().add(V(a.dx, 1.2, a.dz)); const h = 6 + Math.abs(a.ox - e.x) * 0.05; const p = o.clone().lerp(e, u); p.y += 4 * h * u * (1 - u);
-    const vel = e.clone().sub(o); vel.y += 4 * h * (1 - 2 * u); Q.setFromUnitVectors(up, vel.normalize()); M.compose(p, Q, V(1.7, 1.7, 1.7)); ARROWS_FLY.setMatrixAt(n++, M); if (n >= 420) break; }
+    if (camPos && p.distanceTo(camPos) < 3.2) continue; const vel = e.clone().sub(o); vel.y += 4 * h * (1 - 2 * u); Q.setFromUnitVectors(up, vel.normalize()); M.compose(p, Q, V(1.7, 1.7, 1.7)); ARROWS_FLY.setMatrixAt(n++, M); if (n >= 420) break; }
   ARROWS_FLY.count = n; ARROWS_FLY.instanceMatrix.needsUpdate = true; }
 
 // =================== FX ===================
@@ -114,11 +118,11 @@ function setup(t, camPos) {
   // boats: position by the story's clock, bob on the water; the turn-around at 31.8 - 32.5
   const turn = sstep(31.82, 32.46, t), tilt = W(t, 30.24, 32.46) ? -0.26 * sstep(30.5, 31.1, t) * (1 - turn) : W(t, 32.46, 33.5) ? 0.12 * Math.exp(-(t - 32.46) * 3) * Math.cos((t - 32.46) * 9) : 0;
   Wd.boats.forEach((b, i) => { const p = fleetPos(i, t); b.position.set(p.x, p.y + Math.sin(t * 1.6 + i) * 0.05, p.z); const turned = t >= 32.46 && t < 38.96 ? 1 : W(t, 31.82, 32.46) ? turn : 0; b.rotation.set(tilt + Math.sin(t * 1.3 + i * 2) * 0.025, Math.PI * (W(t, 31.82, 38.96) ? clamp((t - 31.82 - (i % 5) * 0.03) / 0.64, 0, 1) : turned) , Math.sin(t * 1.1 + i) * 0.02); });
-  stuckArrows(t); flyingArrows(t);
+  stuckArrows(t, camPos); flyingArrows(t, camPos);
   // scarecrows stand in every boat (4 per boat) — grinning, arms out; they 'dance' while the drums bang
   if (t < 5.34 || W(t, 14.62, 45.08)) { const list = []; Wd.boats.forEach((b, i) => { b.updateMatrixWorld(true); [-2.0, -0.9, 0.2, 1.3].forEach((x, j) => { if (i === LEAD && (j === 3 || (W(t, 28.9, 30.3) && j === 2))) return; if (W(t, 19.06, 21.56) && i % 3 === 0 && j > 1) return;
-      const w = b.localToWorld(V(x, -0.25, j % 2 ? 0.22 : -0.22)); const dance = W(t, 22.86, 24.22) ? 0.15 * Math.sin(t * 12 + i + j) : 0; list.push({ x: w.x, y: w.y, z: w.z, k: (i + j) % 4, rz: b.rotation.x * 57 * 0.6 + dance * 57 }); }); });
-    drawSet(SCARE, camPos, list, (k) => ({ armL: [88, 4], armR: [92, -4], face: { eyes: 'dot', mouth: k % 2 ? 'grin' : 'bigsmile', brow: 0.4 }, hatOff: W(t, 22.86, 24.22) ? 20 * Math.abs(Math.sin(t * 12 + k)) : 0 })); }
+      const w = b.localToWorld(V(x, -0.25, j % 2 ? 0.22 : -0.22)); const dance = 0; list.push({ x: w.x, y: w.y, z: w.z, k: (i + j) % 4, rz: b.rotation.x * 57 * 0.6 + dance * 57 }); }); });
+    drawSet(SCARE, camPos, list, (k) => ({ armL: [88, 4], armR: [92, -4], face: { eyes: 'dot', mouth: k % 2 ? 'smile' : 'smirk1', brow: 0.3 } })); }
   // archers on the wall at night (drawing / loosing), throwing rocks at the end
   if (W(t, 2.48, 3.98) || W(t, 24.22, 38.96) || t >= 45.08) { const list = []; for (let i = 0; i < 52; i++) { const x = -39 + i * 1.55; if (Math.abs(x - 3.5) < 1.6) continue; list.push({ x, y: FORT_Y, z: FORT_Z - 2.5 - (i % 2) * 0.9, k: i % 4 }); }
     const rocks = t >= 45.08, firing = W(t, 26.14, 38.96); drawSet(ARCH, camPos, list, (k) => rocks ? { armR: [150 - 110 * Math.max(0, Math.sin(t * 7 + k)), 20], armL: [40, -60], face: { eyes: 'lid', lid: 0.4, lidTilt: -0.4, mouth: 'teeth', brow: -1.1 } }
@@ -151,7 +155,7 @@ function setup(t, camPos) {
   // ======== 12.04 - 14.62 "So for two days, he did NOTHING. He went FISHING.": lazing on the dock, hat over his eyes; DAYS LEFT flips 3-2-1; the rival boils ========
   if (W(t, 12.04, 14.62)) { GEN.place(0.4, 1.125, -1.1); act(GEN, { sit: 1, armR: [125, -20], armL: [30, -150], prop: 'rod', propHand: 'R', lean: -18, rz: -8, hatOff: -26, face: { eyes: 'closed', mouth: 'smile', brow: 0.4 }, mark: (t * 1.3) % 1 < 0.5 ? 'z' : 'Z' }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
     Wd.daySign.position.set(1.25, 2.25, -2.3); Wd.daySign.rotation.set(0, -0.2, 0); Wd.daySign.userData.set(t < 12.6 ? '3' : t < 13.3 ? '2' : '1'); Wd.daySign.scale.y = 1 - 0.25 * Math.max(bounce(t, 12.6, 25, 6), bounce(t, 13.3, 25, 6), 0);
-    RIVAL.place(-0.75, 1.125, -0.7); const stomp = Math.abs(Math.sin(t * 9)); act(RIVAL, { armL: [70, -80], armR: [70, -80], st: -0.12 * stomp + 0.04, legL: [-30 * stomp, -40 * stomp], legR: [0, 0], steam: 1, tint: ['#e8402a', 0.25], face: { eyes: 'lid', lid: 0.3, lidTilt: -0.5, mouth: 'teeth', brow: -1.4, look: [0.8, 0.5] } }, camPos);
+    RIVAL.place(-0.75, 1.125, -0.7); act(RIVAL, { armL: [40, -150], armR: [40, -150], st: -0.04, steam: 1, tint: ['#e8402a', 0.25], face: { eyes: 'lid', lid: 0.3, lidTilt: -0.5, mouth: 'teeth', brow: -1.4, look: [0.8, 0.5] } }, camPos);
     if (t > 13.9) { FISH.visible = true; const u = clamp((t - 14.0) / 0.55, 0, 1); FISH.position.set(0.9 + u * 0.4, 1.4 + Math.sin(u * Math.PI) * 1.4, -3.2 + u * 1.2); FISH.material.rotation = -u * 3; } }
   // ======== 14.62 - 17.4 "On the third night, a fog rolled in so thick" — it swallows the dock ========
   // ======== 17.4 - 19.06 "you couldn't see your own FEET": he looks down — no feet; pulls a leg up to check, puts it back ========
@@ -174,11 +178,11 @@ function setup(t, camPos) {
   // ======== 24.22 - 27.06 the WALL: the commander squints at shadows in the fog… "FIRE EVERYTHING!" (his line: lip-sync, stretched tall, sword up) ========
   if (W(t, 24.22, 27.06) || W(t, 35.42, 38.96)) { CMD.place(3.5, FORT_Y, FORT_Z - 2.6); const fire = t >= 26.14 && t < 27.06, see = t >= 35.42;
     const pose = fire ? { armR: [168, 10], armL: [120, -20], prop: 'sword', propHand: 'R', propFront: true, st: 0.22 + 0.05 * bounce(t, 26.14, 14, 3), lean: -8 } : see ? { armL: [40, -125], armR: [95, -150], turn: -0.6, st: t > 37.9 ? 0.2 * sstep(37.9, 38.05, t) : 0 } : { armR: [100, -150], armL: [40, -125], lean: 16, turn: -0.5 };
-    act(CMD, { ...pose, face: fire ? lip(t, { eyes: 'tiny', brow: -1.6 }) : see ? (t > 37.9 ? { eyes: 'tiny', mouth: 'scream', brow: 1.7 } : { eyes: 'lid', lid: 0.55, squint: 0.3, mouth: 'line', brow: -0.8, look: [-0.9, 0.5] }) : { eyes: 'lid', lid: 0.7, squint: 0.35, mouth: 'flat', brow: -1.2, look: [-0.9, 0.6] } }, camPos); }
+    act(CMD, { ...pose, open: fire, face: fire ? lip(t, { eyes: 'tiny', brow: -1.6 }) : see ? (t > 37.9 ? { eyes: 'tiny', mouth: 'scream', brow: 1.7 } : { eyes: 'lid', lid: 0.55, squint: 0.3, mouth: 'line', brow: -0.8, look: [-0.9, 0.5] }) : { eyes: 'lid', lid: 0.7, squint: 0.35, mouth: 'flat', brow: -1.2, look: [-0.9, 0.6] } }, camPos); }
   // ======== 29.0 - 30.24 "thunk, THUNK, THUNK": three arrows hit the hero scarecrow — its grin gets bigger each time; the general sips tea beside it ========
   if (W(t, 28.9, 30.3)) { const sw = onLead(SCH, 0.2, -0.3); const hits = [29.0, 29.3, 29.76].filter((h) => t >= h).length;
-    act(SCH, { armL: [88, 4], armR: [92, -4], st: 0.08 * Math.max(bounce(t, 29.0, 22, 6), bounce(t, 29.3, 22, 6), bounce(t, 29.76, 22, 6), 0), face: { eyes: 'dot', mouth: ['grin', 'grin', 'bigsmile', 'laugh'][hits], brow: 0.3 + hits * 0.3 } }, camPos); if (SCH.shadow) SCH.shadow.visible = false;
-    [29.0, 29.3, 29.76].forEach((h, i) => { const a = HERO_ARROWS[i]; if (t < h - 0.12) return; a.visible = true; const tgt = SCH.pos.clone().add(V(-0.2 + i * 0.2, 0.72 + i * 0.13, 0)); const u = clamp((t - (h - 0.12)) / 0.12, 0, 1); const from = tgt.clone().add(V(0.2, 1.2, -5)); a.position.copy(from).lerp(tgt, u); a.lookAt(tgt.clone().add(V(0, -0.2, 1))); toCamObj(a, 0.05, camPos); if (u >= 1) a.position.add(V(0, 0, 0)); });
+    act(SCH, { armL: [88, 4], armR: [92, -4], st: 0.08 * Math.max(bounce(t, 29.0, 22, 6), bounce(t, 29.3, 22, 6), bounce(t, 29.76, 22, 6), 0), open: hits >= 3, face: { eyes: 'dot', mouth: ['smirk1', 'smile', 'smile', 'bigsmile'][hits], brow: 0.3 + hits * 0.3 } }, camPos); if (SCH.shadow) SCH.shadow.visible = false;
+    [29.0, 29.3, 29.76].forEach((h, i) => { const a = HERO_ARROWS[i]; if (t < h - 0.12) return; a.visible = true; const tgt = SCH.pos.clone().add(V(-0.2 + i * 0.2, 0.72 + i * 0.13, 0)); const u = clamp((t - (h - 0.12)) / 0.12, 0, 1); const from = tgt.clone().add(V(2.6, 1.4, -1.2)); a.position.copy(from).lerp(tgt, u); a.lookAt(tgt.clone().add(tgt.clone().sub(from).normalize())); toCamObj(a, 0.05, camPos); if (u >= 1) a.position.add(V(0, 0, 0)); });
     onLead(GEN, 1.4, -0.05); act(GEN, { armR: [120, -150], armL: [40, -125], face: { eyes: 'closed', mouth: 'smile', brow: 0.5 } }, camPos); if (GEN.shadow) GEN.shadow.visible = false; CUP3.visible = true; CUP3.position.copy(GEN.toWorld(GEN.handR)); toCamObj(CUP3, 0.12, camPos); }
   // ======== 30.24 - 32.96 "When one side got too HEAVY, he just TURNED the boats around": the boat heels over, rowers slide; one fan-tap and it spins ========
   if (W(t, 30.24, 32.96)) { onLead(GEN, 1.0, 0.45); const spin = W(t, 31.82, 32.46);
@@ -186,20 +190,20 @@ function setup(t, camPos) {
     ROW.forEach((R2, i) => { const slide = t < 31.82 ? -0.45 * sstep(30.6, 31.2, t) : 0; onLead(R2, -1.8 + i * 1.0, -0.2 + slide); act(R2, { armL: [150, 20], armR: [150, 20], rz: t < 31.82 ? 22 * sstep(30.6, 31.2, t) : spin ? 40 * Math.sin(t * 25 + i) : 0, face: spin || t > 32.46 ? { eyes: 'tiny', mouth: 'wobble', brow: 1.4, look: [Math.sin(t * 20 + i), 0] } : { eyes: 'wide', mouth: 'o', brow: 1.3 } }, camPos); if (R2.shadow) R2.shadow.visible = false; }); }
   // ======== 32.96 - 35.42 "straw doesn't STOP an arrow. It CATCHES it.": an arrow PINGS off a pot lid… the next one sinks into a straw bale and stays ========
   if (W(t, 32.96, 35.42)) { const b = Wd.boats[LEAD], bp = b.position; ROW[0].place(bp.x - 1.4, bp.y - 0.25, bp.z - 0.4); act(ROW[0], { armL: [90, -10], armR: [90, -10], face: t > 33.8 ? { eyes: 'squeeze', mouth: 'teeth', brow: 1.0 } : { eyes: 'wide', mouth: 'line', brow: 1.0, look: [0, -0.4] } }, camPos); if (ROW[0].shadow) ROW[0].shadow.visible = false;
-    LID.visible = true; const hp = ROW[0].toWorld(ROW[0].handR); LID.position.copy(hp).add(V(0.25, 0.25, -0.3)); LID.rotation.set(Math.PI / 2 - 0.2 + 0.4 * bounce(t, 33.8, 30, 6), 0, 0); toCamObj(LID, 0.15, camPos);
+    LID.visible = true; const hp = ROW[0].toWorld(ROW[0].handR); LID.position.copy(hp).add(V(0.15, 0.2, -0.15)); LID.rotation.set(Math.PI / 2 - 0.75 + 0.4 * bounce(t, 33.8, 30, 6), 0.6, 0); toCamObj(LID, 0.15, camPos);
     BALE.visible = true; BALE.position.copy(bp).add(V(0.6, 0.0, -0.7)); BALE.rotation.set(0, 0, Math.PI / 2);
-    const a0 = HERO_ARROWS[0], a1 = HERO_ARROWS[1]; a0.visible = t > 33.5; { const u = clamp((t - 33.5) / 0.3, 0, 1), tg = LID.position.clone(); if (u < 1) { a0.position.copy(tg).add(V(0.1, 0.9 * (1 - u), -3 * (1 - u))); a0.lookAt(tg.clone().add(V(0, -0.3, 1))); } else { const d = t - 33.8; a0.position.copy(tg).add(V(0.6 * d, 1.6 * d - 3 * d * d, -1.8 * d)); a0.rotation.set(d * 9, d * 4, 0); } }
-    a1.visible = t > 34.36; a1.scale.setScalar(1.7); { const u = clamp((t - 34.36) / 0.3, 0, 1), tg = BALE.position.clone().add(V(0, 0.12, -0.62)); a1.position.copy(tg).add(V(0.1, 0.9 * (1 - u), -3 * (1 - u))); a1.lookAt(tg.clone().add(V(0, -0.3, 1))); BALE.scale.set(1, 1 + 0.06 * bounce(t, 34.66, 30, 5), 1); } }
+    const a0 = HERO_ARROWS[0], a1 = HERO_ARROWS[1]; a0.visible = t > 33.5; { const u = clamp((t - 33.5) / 0.3, 0, 1), tg = LID.position.clone(); const f0 = tg.clone().add(V(2.8, 1.3, -0.6)); if (u < 1) { a0.position.copy(f0).lerp(tg, u); a0.lookAt(tg.clone().add(tg.clone().sub(f0).normalize())); } else { const d = t - 33.8; a0.position.copy(tg).add(V(1.6 * d, 2.0 * d - 4 * d * d, -0.6 * d)); a0.rotation.set(d * 9, d * 4, 0); } }
+    a1.visible = t > 34.36; a1.scale.setScalar(1.7); { const u = clamp((t - 34.36) / 0.3, 0, 1), tg = BALE.position.clone().add(V(0, 0.12, -0.62)); const f1 = tg.clone().add(V(-2.6, 1.3, -0.9)); a1.position.copy(f1).lerp(tg, u); a1.lookAt(tg.clone().add(tg.clone().sub(f1).normalize())); BALE.scale.set(1, 1 + 0.06 * bounce(t, 34.66, 30, 5), 1); } }
   // ======== 35.42 - 38.96 "in fog, twenty scarecrows look like TWENTY THOUSAND men": the shadows in the fog multiply… the commander's jaw drops ========
   if (W(t, 35.42, 38.96)) { const n = Math.round(lerp(20, 320, sstep(36.3, 38.3, t))); let k = 0; const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), one = V(1, 1, 1);
     for (let i = 0; i < n; i++) { const a = (i * 137.5) % 360, x = -40 + ((i * 53) % 80) + Math.sin(a) * 1.5, z = -14 - ((i * 31) % 16), s = 2.6 + (i % 5) * 0.5; Q.setFromAxisAngle(V(0, 1, 0), Math.atan2(camPos.x - x, camPos.z - z)); M.compose(V(x, 0.2, z), Q, V(s, s, 1)); SHADOWS.setMatrixAt(k++, M); }
     SHADOWS.count = k; SHADOWS.instanceMatrix.needsUpdate = true; }
   // ======== 38.96 - 41.9 SUNRISE: the boats row home bristling like porcupines; the ARROWS counter spins up to 112,000 ========
-  if (W(t, 38.96, 41.9)) { Wd.arrowSign.visible = true; const b = Wd.boats[LEAD]; b.updateMatrixWorld(true); Wd.arrowSign.position.copy(b.localToWorld(V(0.4, 1.9, 0.6))); Wd.arrowSign.lookAt(camPos.x, Wd.arrowSign.position.y, camPos.z);
+  if (W(t, 38.96, 41.9)) { Wd.arrowSign.visible = true; const b = Wd.boats[LEAD]; b.updateMatrixWorld(true); Wd.arrowSign.position.copy(b.localToWorld(V(-1.7, 1.9, 0.0))); Wd.arrowSign.lookAt(camPos.x, Wd.arrowSign.position.y, camPos.z);
     const v = Math.round(112000 * EZ.out(clamp((t - 39.7) / 1.8, 0, 1))); Wd.arrowSign.userData.set(v.toLocaleString('en-US')); }
   // ======== 41.9 - 43.44 "THANKS FOR THE ARROWS!" (his line: lip-sync) — waving the fan at the fortress ========
-  if (W(t, 38.96, 43.44)) { onLead(GEN, 1.9, 0.2); const yell = t >= 42.3; act(GEN, { ...(yell ? { armR: [160 + 12 * Math.sin(t * 16), 20 * Math.sin(t * 16)], armL: [70, -95], st: 0.12, lean: -6 } : { armR: [100, -20], armL: [40, -125] }), prop: 'fan', propHand: 'R', propFront: true,
-      face: yell ? lip(t, { eyes: 'happy', brow: 0.9 }) : { eyes: 'lid', lid: 0.3, mouth: 'grin', brow: 0.7, look: [-0.8, 0] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false; }
+  if (W(t, 38.96, 43.44)) { onLead(GEN, 1.9, 0.2); const yell = t >= 42.3; act(GEN, { ...(yell ? { armR: [132 + 14 * Math.sin(t * 16), 30 + 15 * Math.sin(t * 16)], armL: [70, -95], st: 0.12, lean: -6, propBack: true } : { armR: [100, -20], armL: [40, -125], propFront: true }), prop: 'fan', propHand: 'R',
+      open: yell, face: yell ? lip(t, { eyes: 'happy', brow: 0.9 }) : { eyes: 'lid', lid: 0.3, mouth: 'grin', brow: 0.7, look: [-0.8, 0] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false; }
   // ======== 43.44 - 45.08 "His rival FAINTED.": he sees the porcupine boats — stiff as a plank, he topples backwards off the dock — SPLASH ========
   if (W(t, 43.44, 45.08)) { const fall = sstep(44.06, 44.42, t), drop = t > 44.42 ? Math.min(1.6, (t - 44.42) * 4) : 0; RIVAL.place(1.25 + 0.9 * fall, 1.125 - drop, 0.9);
     act(RIVAL, { armL: t > 44.06 ? [10, 0] : [150, 10], armR: t > 44.06 ? [10, 0] : [150, 10], st: t < 44.06 ? 0.25 * sstep(43.6, 43.8, t) : 0.08, rz: 96 * fall, face: t < 44.06 ? { eyes: 'tiny', mouth: 'scream', brow: 1.7 } : { eyes: 'closed', mouth: 'line', brow: 1.0 } }, camPos); if (RIVAL.shadow) RIVAL.shadow.visible = drop < 0.3; }
@@ -222,34 +226,34 @@ function fx(t) {
 
 // =================== CAMERA (a travelling camera; cuts only on new beats) ===================
 const CINE = new Cine({ blend: 0.6 });
-const shot = (t0, t1, o) => CINE.shot(t0, t1, { cut: true, ease: 'inOut', shake: 0.12, push: 1.15, ...o });
+const shot = (t0, t1, o) => CINE.shot(t0, t1, { cut: true, ease: 'inOut', shake: 0.03, push: 1.15, ...o });
 const pov = (t0, t1, from, at, o = {}) => shot(t0, t1, { rig: 'pov', from, at, fov: 40, push: 1.04, drift: [0.012, -0.008], ...o });
 const L = (a, b, t0, t1, e = 'io') => (t) => a.clone().lerp(b, EZ[e](clamp((t - t0) / (t1 - t0), 0, 1)));
 const lead = (x, y, z) => () => { const b = Wd.boats[LEAD]; b.updateMatrixWorld(true); return b.localToWorld(V(x, y, z)); };
 const head = (C, dy = -0.3) => () => C.headWorld().add(V(0, dy, 0));
+const fly = (keys) => (t) => { const P = keys.map(([, v]) => (typeof v === 'function' ? v(t) : v)); let i = 0; while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+  const u = clamp((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0]), 0, 1), u2 = u * u, u3 = u2 * u, p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+  return V().addScaledVector(p0, -0.5 * u3 + u2 - 0.5 * u).addScaledVector(p1, 1.5 * u3 - 2.5 * u2 + 1).addScaledVector(p2, -1.5 * u3 + 2 * u2 + 0.5 * u).addScaledVector(p3, 0.5 * u3 - 0.5 * u2); };
+const bz = (t) => fleetPos(LEAD, t).z;
 const bw = (x, y, z) => () => Wd.boats[LEAD].position.clone().add(V(x, y, z));   // world offset from the lead boat (ignores its spin)
 function camera() {
   const S = PAL, LK = (a, b, t0, t1) => (t) => lead(...a)().lerp(lead(...b)(), sstep(t0, t1, t));
-  pov(0, 2.48, L(V(-16, 7.5, 2), V(-7, 3.6, -8.5), 0, 2.48), L(V(-4, 1.2, -16), V(-1, 1.8, -22), 0, 2.48), { fov: 48 });                                                   // HOOK: twenty boats of scarecrows in the fog
-  pov(2.48, 3.98, L(V(16, 1.6, -12), V(11, 2.8, -17), 2.48, 3.98), () => V(0, FORT_Y + 2, FORT_Z - 1), { fov: 50 });                                                         // the enemy fortress looms, torches, archers
-  pov(3.98, 5.34, LK([4.6, 1.5, -2.4], [3.3, 1.5, -1.6], 3.98, 5.3), lead(2.05, 1.55, 0.1), { fov: 40, zoomK: [[4.7, 1.15, 0.08]] });                                       // he WANTED them to get shot
+  pov(0, 5.34, fly([[0, V(-10, 10, 4)], [1.8, V(-6, 7, -5)], [3.4, V(-1.5, 4.0, -12.5)], [3.98, V(2.4, 2.6, -18.6)], [5.34, V(1.3, 1.95, -18.6)]]), fly([[0, V(-3, 1.5, -18)], [1.8, V(-1, 4, -30)], [3.4, V(0, 6.5, -38)], [3.98, V(-0.4, 2.0, -16)], [5.34, V(-0.35, 1.75, -15.9)]]), { fov: 44, push: 1.0, zoomK: [[4.7, 1.15, 0.08]] });   // HOOK: one flight
   pov(5.34, 8.26, (t) => L(V(S.x + 0.6, S.y + 1.0, S.z + 4.5), V(S.x + 0.9, S.y + 2.7, S.z - 3.6), 5.34, 8.0)(t).add(V(0.1, 0.25, -2.6).multiplyScalar(Math.max(0, t - 7.86) ** 1.5)), L(V(S.x, S.y + 2.8, S.z - 8), V(S.x + 0.5, S.y + 3.0, S.z - 7.9), 5.34, 8.0), { fov: 44 });   // the throne + decree
   shot(8.26, 9.16, { rig: 'push', at: head(GEN, -0.45), size: 1.6, az: 12, el: 4, fov: 32, push: 1.1, zoomK: [[8.5, 1.3, 0.06]] });                                          // or lose his HEAD
   pov(9.16, 12.04, L(V(S.x + 3.5, S.y + 1.5, S.z + 9.5), V(S.x + 2.2, S.y + 1.6, S.z + 6.8), 9.16, 12.04), L(V(S.x - 2.2, S.y + 1.4, S.z + 1.4), V(S.x + 0.9, S.y + 1.7, S.z + 1.6), 9.16, 11.4), { fov: 44, zoomK: [[11.5, 1.12, 0.1]] });   // the feather heist
   pov(12.04, 14.62, L(V(2.6, 2.2, 3.6), V(1.8, 2.0, 2.6), 12.04, 14.62), () => V(0.1, 1.9, -1.0), { fov: 50 });                                                               // two days of fishing
-  pov(14.62, 17.4, L(V(9, 4.5, 11), V(5.5, 3.0, 6.5), 14.62, 17.4), () => V(0, 1.4, -1.5), { fov: 48 });                                                                       // the fog rolls in
-  pov(17.4, 19.06, L(V(2.6, 2.0, 2.8), V(2.1, 1.8, 2.1), 17.4, 19.06), () => V(0.3, 1.7, -0.8), { fov: 44 });                                                                  // couldn't see his own feet
+  pov(14.62, 19.06, fly([[14.62, V(9, 4.5, 11)], [16.8, V(4.6, 2.7, 5.6)], [17.4, V(3.0, 2.1, 3.3)], [19.06, V(2.1, 1.8, 2.1)]]), fly([[14.62, V(0, 1.4, -1.5)], [17.4, V(0.3, 1.6, -0.8)], [19.06, V(0.3, 1.55, -0.8)]]), { fov: 44, push: 1.0 });   // the fog rolls in… no feet
   pov(19.06, 21.56, L(V(-3.2, 2.3, 5.6), V(-2.0, 2.0, 4.4), 19.06, 21.56), (t) => V(1.4, 1.5, 1.6).lerp(V(3.2, 1.1, 2.6), sstep(20.25, 20.9, t)), { fov: 46 });                                                                // stuffing the straw soldiers
-  pov(21.56, 24.22, (t) => lead(1.0, 1.4, 4.6)().add(V(0.6 * (t - 21.56), 0, 0)), lead(0.4, 1.0, 0), { fov: 46, zoomK: [[22.86, 1.15, 0.08]] });                             // rowing… DRUMS
-  pov(24.22, 27.06, L(V(5.6, FORT_Y + 2.1, FORT_Z + 5.0), V(4.4, FORT_Y + 1.95, FORT_Z + 3.4), 24.22, 27.06), head(CMD, -0.25), { fov: 40, push: 1.1, zoomK: [[26.14, 1.35, 0.06]] });   // shadows in the fog… FIRE EVERYTHING!
-  pov(27.06, 28.9, L(V(9, FORT_Y + 5.5, FORT_Z - 7), V(6, FORT_Y + 4.6, FORT_Z - 5), 27.06, 28.9), () => V(-2, 0.6, -18), { fov: 50 });                                         // arrows rain all night
-  pov(28.9, 30.24, LK([1.0, 1.55, -3.4], [0.5, 1.4, -2.6], 28.9, 30.24), lead(0.4, 1.05, -0.3), { fov: 40, zoomK: [[29.3, 1.08, 0.06], [29.76, 1.16, 0.06]] });                                             // thunk thunk thunk
+  pov(21.56, 27.06, fly([[21.56, V(-1.2, 1.9, 0.8)], [23.4, (t) => V(0.0, 2.3, bz(t) + 5.3)], [24.6, V(6, 5.5, -22)], [25.7, V(7.6, FORT_Y + 2.8, -32)], [26.14, V(6.0, FORT_Y + 2.1, -35.6)], [27.06, V(5.5, FORT_Y + 2.0, -36.2)]]),
+    fly([[21.56, (t) => fleetPos(LEAD, t).clone().add(V(0.6, 0.9, 0))], [23.4, (t) => fleetPos(LEAD, t).clone().add(V(0.6, 0.9, 0))], [24.6, V(4, 7, -36)], [25.7, head(CMD, -0.25)], [27.06, head(CMD, -0.25)]]), { fov: 42, push: 1.0, zoomK: [[22.86, 1.1, 0.08], [26.14, 1.35, 0.06]] });   // row → rise → FIRE EVERYTHING!
+  pov(27.06, 30.24, fly([[27.06, V(9, FORT_Y + 5.5, -45)], [28.0, V(5, FORT_Y + 2, -36)], [28.9, lead(1.0, 1.5, -3.4)], [30.24, lead(0.5, 1.4, -2.6)]]), fly([[27.06, V(-2, 0.6, -18)], [28.0, V(-2, 1, -17)], [28.9, lead(0.4, 1.05, -0.3)], [30.24, lead(0.4, 1.05, -0.3)]]), { fov: 44, push: 1.0, zoomK: [[29.3, 1.08, 0.06], [29.76, 1.16, 0.06]] });   // arrows rain… thunk thunk THUNK
   pov(30.24, 32.96, (t) => bw(5.0, 2.6, 4.8)().lerp(bw(4.2, 2.2, 4.0)(), sstep(30.24, 32.96, t)), bw(0.2, 0.55, 0), { fov: 46 });                                                                     // too heavy… turned around
-  pov(32.96, 35.42, (t) => bw(-0.6, 1.5, -3.6)().lerp(bw(2.4, 1.4, -3.8)(), sstep(34.0, 34.5, t)).add(V(0, -0.1 * (t - 32.96), 0.3 * (t - 32.96))), (t) => bw(-1.3, 0.9, -0.4)().lerp(bw(0.6, 0.35, -0.7)(), sstep(34.0, 34.5, t)), { fov: 44 });   // ping vs. catch
+  pov(32.96, 35.42, (t) => bw(-1.1, 1.6, -4.4)().lerp(bw(2.4, 1.4, -3.8)(), sstep(34.0, 34.5, t)).add(V(0, -0.1 * (t - 32.96), 0.3 * (t - 32.96))), (t) => bw(-1.3, 0.9, -0.4)().lerp(bw(0.6, 0.35, -0.7)(), sstep(34.0, 34.5, t)), { fov: 44 });   // ping vs. catch
   pov(35.42, 37.9, L(V(6.0, FORT_Y + 3.6, FORT_Z - 5.6), V(5.4, FORT_Y + 3.3, FORT_Z - 4.8), 35.42, 37.9), () => V(-2, -0.5, -13), { fov: 56 });
   shot(37.9, 38.96, { rig: 'push', at: head(CMD, -0.2), size: 1.9, az: 8, el: 4, fov: 32, push: 1.08, zoomK: [[37.92, 1.3, 0.06]] });   // twenty scarecrows → twenty thousand men
-  pov(38.96, 41.9, (t) => V(-10 + (t - 38.96) * 1.6, 7 - (t - 38.96) * 0.6, fleetPos(LEAD, t).z + 9), (t) => fleetPos(LEAD, t).clone().add(V(1, 1.0, 0)), { fov: 46 });     // sunrise: porcupine boats + counter
-  shot(41.9, 43.44, { rig: 'push', at: head(GEN, -0.3), size: 2.0, az: 4, el: 3, fov: 34, push: 1.12 });                                                                     // THANKS FOR THE ARROWS!
+  pov(38.96, 43.44, fly([[38.96, (t) => V(-10, 7, bz(t) + 9)], [40.6, (t) => V(-4, 4.2, bz(t) + 6)], [41.9, (t) => V(-0.4, 2.1, bz(t) + 3.4)], [43.44, (t) => V(-0.45, 1.95, bz(t) + 2.8)]]),
+    fly([[38.96, (t) => fleetPos(LEAD, t).clone().add(V(1, 1, 0))], [40.6, (t) => fleetPos(LEAD, t).clone().add(V(1, 1.2, 0))], [41.9, head(GEN, -0.3)], [43.44, head(GEN, -0.3)]]), { fov: 40, push: 1.0 });   // sunrise fleet → THANKS FOR THE ARROWS!
   pov(43.44, 45.08, L(V(0.2, 2.0, 5.4), V(0.4, 1.8, 4.6), 43.44, 45.08), () => V(1.7, 1.4, 0.9), { fov: 46 });                                                                 // the rival faints off the dock
   pov(45.08, 48.2, (t) => L(V(12, 3.5, FORT_Z + 18), V(4.9, FORT_Y + 1.9, FORT_Z + 2.4), 45.08, 46.9, 'out')(t).add(V(-0.6, 0.1, -2.2).multiplyScalar(Math.max(0, t - 46.9) ** 1.3)), (t) => V(3.5, FORT_Y + 1.2, FORT_Z - 2).lerp(CMD.headWorld().add(V(0, -0.2, 0)), sstep(45.5, 46.9, t)), { fov: 44, zoomK: [[47.15, 1.3, 0.06]] });   // throwing rocks — BONK
 }
@@ -257,11 +261,11 @@ function camera() {
 // =================== RENDER (a different light for every place) ===================
 const composer = makeComposer({ sat: 1.32, con: 1.12, bloom: 0.16 });
 const SKY = makeSky();
-const fogNight = new THREE.FogExp2(0x0e1628, 0.03), fogDawn = new THREE.FogExp2(0xe8b8a0, 0.008);
+const fogNight = new THREE.FogExp2(0x142232, 0.028), fogDawn = new THREE.FogExp2(0xe8b8a0, 0.008);
 const look = (t, cpos) => { const m = MOOD(t), night = m === 'night', dawn = m === 'dawn';
   SKY.update(cpos, night, composer.grade, dawn ? { top: 0x5a78c8, bot: 0xf2a878, cloud: 0xffc8a8 } : null);
   const tg = sun.target.position; const d = V(cpos.x - tg.x, 0, cpos.z - tg.z).normalize().applyAxisAngle(V(0, 1, 0), 0.8); sun.position.copy(tg).addScaledVector(d, 45).add(V(0, dawn ? 14 : 55, 0));
-  if (night) { scene.fog = fogNight; R.toneMappingExposure = 1.0; composer.grade.uniforms.uTint.value.set(0.84, 0.95, 1.08); }
+  if (night) { scene.fog = fogNight; R.toneMappingExposure = 1.05; composer.grade.uniforms.uTint.value.set(0.92, 0.97, 1.03); }
   if (dawn) { scene.fog = fogDawn; sun.color.set(0xffa868); sun.intensity = 2.2; hemi.color.set(0xffc8a8); composer.grade.uniforms.uTint.value.set(1.12, 0.97, 0.86); }
   if (m === 'day' && t < 15) composer.grade.uniforms.uTint.value.set(1.06, 1.0, 0.94); };
 const camOf = dynamicCam(CINE);
