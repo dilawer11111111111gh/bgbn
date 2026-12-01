@@ -75,7 +75,7 @@ function build() {
   DRUM3 = new THREE.Group(); { DRUM3.add(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.32, 24, 1, true), new THREE.MeshStandardMaterial({ color: 0xc8202a, roughness: 0.45, side: THREE.DoubleSide }))); const sk = mesh(new THREE.CircleGeometry(0.27, 24), std(0xf6f0e0), 0, 0.16, 0, false); sk.rotation.x = -Math.PI / 2; DRUM3.add(sk); for (const y of [-0.16, 0.16]) DRUM3.add(mesh(new THREE.TorusGeometry(0.28, 0.02, 6, 24), std(0xf2c63a, { m: 0.7 }), 0, y, 0).rotateX(Math.PI / 2)); } scene.add(DRUM3);
   LID = mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 28), std(0xd8dce4, { m: 0.7, r: 0.2, e: 0x5a6070, ei: 0.6 })); scene.add(LID);
   BALE = mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.1, 20), new THREE.MeshStandardMaterial({ map: Wd.boats[0].userData.straw.map, roughness: 1, emissive: 0x6a5020, emissiveIntensity: 0.5 })); BALE.rotation.z = Math.PI / 2; scene.add(BALE);
-  Wd.arrowSign = counterBoard('ARROWS', 2.2, 1.2, '#1f8a7a'); scene.add(Wd.arrowSign);
+  Wd.arrowSign = counterBoard('ARROWS', 2.2, 1.2, '#1f8a7a'); Wd.arrowSign.children.slice(2).forEach((c) => (c.visible = false)); scene.add(Wd.arrowSign);   // a floating counter (no posts through the close-up)
 }
 // ---- stuck-arrow slots per boat (boat-local), side A faces the fortress (-z), side B the other way ----
 const SLOT = []; { let s = 7; const rr = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let b = 0; b < NB; b++) { const L = []; for (let i = 0; i < SLOTS * 2; i++) { const side = i < SLOTS ? -1 : 1; L.push({ x: -2.3 + rr() * 4.6, y: 0.15 + rr() * 1.55, z: side * (0.55 + rr() * 0.4), side, tilt: (rr() - 0.5) * 0.5, yaw: (rr() - 0.5) * 0.5, t: rr() }); } SLOT.push(L); } }
@@ -199,8 +199,8 @@ function setup(t, camPos) {
     for (let i = 0; i < n; i++) { const a = (i * 137.5) % 360, x = -40 + ((i * 53) % 80) + Math.sin(a) * 1.5, z = -14 - ((i * 31) % 16), s = 2.6 + (i % 5) * 0.5; Q.setFromAxisAngle(V(0, 1, 0), Math.atan2(camPos.x - x, camPos.z - z)); M.compose(V(x, 0.2, z), Q, V(s, s, 1)); SHADOWS.setMatrixAt(k++, M); }
     SHADOWS.count = k; SHADOWS.instanceMatrix.needsUpdate = true; }
   // ======== 38.96 - 41.9 SUNRISE: the boats row home bristling like porcupines; the ARROWS counter spins up to 112,000 ========
-  if (W(t, 38.96, 41.9)) { Wd.arrowSign.visible = true; const b = Wd.boats[LEAD]; b.updateMatrixWorld(true); Wd.arrowSign.position.copy(b.localToWorld(V(-1.7, 1.9, 0.0))); Wd.arrowSign.lookAt(camPos.x, Wd.arrowSign.position.y, camPos.z);
-    const v = Math.round(112000 * EZ.out(clamp((t - 39.7) / 1.8, 0, 1))); Wd.arrowSign.userData.set(v.toLocaleString('en-US')); }
+  if (W(t, 38.96, 43.44)) { Wd.arrowSign.visible = true; const b = Wd.boats[LEAD]; b.updateMatrixWorld(true); Wd.arrowSign.position.copy(b.localToWorld(V(1.3, 2.95, 0.3))); Wd.arrowSign.scale.setScalar(1.0); Wd.arrowSign.lookAt(camPos.x, Wd.arrowSign.position.y, camPos.z);
+    const v = Math.round(112000 * EZ.out(clamp((t - 39.3) / 1.3, 0, 1))); Wd.arrowSign.userData.set(v.toLocaleString('en-US')); }
   // ======== 41.9 - 43.44 "THANKS FOR THE ARROWS!" (his line: lip-sync) — waving the fan at the fortress ========
   if (W(t, 38.96, 43.44)) { onLead(GEN, 1.9, 0.2); const yell = t >= 42.3; act(GEN, { ...(yell ? { armR: [132 + 14 * Math.sin(t * 16), 30 + 15 * Math.sin(t * 16)], armL: [70, -95], st: 0.12, lean: -6, propBack: true } : { armR: [100, -20], armL: [40, -125], propFront: true }), prop: 'fan', propHand: 'R',
       open: yell, face: yell ? lip(t, { eyes: 'happy', brow: 0.9 }) : { eyes: 'lid', lid: 0.3, mouth: 'grin', brow: 0.7, look: [-0.8, 0] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false; }
