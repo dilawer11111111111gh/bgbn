@@ -78,6 +78,14 @@ export function buildWorld() {
       const bn = mesh(new THREE.PlaneGeometry(1.8, 4.2), std(0xa81e28, { side: THREE.DoubleSide }), x, 13, FORT_Z + 0.02, false); scene.add(bn);
       for (const [dx, wy] of [[-1.7, 14.6], [1.7, 14.6], [-1.7, 10.4], [1.7, 10.4]]) { const wnd = mesh(new THREE.PlaneGeometry(0.55, 0.95), std(0xffb04a, { e: 0xff9a3a, ei: 2.2 }), x + dx, wy, FORT_Z + 0.03, false); scene.add(wnd); const arch = mesh(new THREE.CircleGeometry(0.275, 16, 0, Math.PI), std(0xffb04a, { e: 0xff9a3a, ei: 2.2 }), x + dx, wy + 0.475, FORT_Z + 0.03, false); scene.add(arch); } }
     scene.add(mesh(new THREE.BoxGeometry(6, 5, 0.6), dark, 0, 9.5, FORT_Z + 0.2));
+    { const red = std(0xa81e28, { side: THREE.DoubleSide }), gold = std(0xf2c63a, { m: 0.6, r: 0.4 }), wood = pbr('wood_planks_dirt', [0.5, 1], { tint: '#5a3a22' }), iron = std(0x2a2a30, { m: 0.8, r: 0.4 });
+      for (const x of [-33, -11, 11, 33]) { const bn = mesh(new THREE.PlaneGeometry(1.4, 2.8), red, x, 7.7, FORT_Z + 0.06, false); scene.add(bn); scene.add(mesh(new THREE.CircleGeometry(0.38, 20), gold, x, 8.3, FORT_Z + 0.08, false)); scene.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.7, 6), wood, x, 9.1, FORT_Z + 0.1, false).rotateZ(Math.PI / 2)); }
+      const gx = -8; scene.add(mesh(new THREE.BoxGeometry(4.4, 4.6, 0.6), std(0x0e0a0c, { r: 1 }), gx, 1.8, FORT_Z - 1.75, false));
+      for (let k = -4; k <= 4; k++) scene.add(mesh(new THREE.BoxGeometry(0.12, 4.4, 0.12), iron, gx + k * 0.48, 2.0, FORT_Z - 1.4)); for (let k = 0; k < 5; k++) scene.add(mesh(new THREE.BoxGeometry(4.2, 0.12, 0.12), iron, gx, 0.2 + k * 0.9, FORT_Z - 1.38));
+      scene.add(mesh(new THREE.BoxGeometry(5.2, 0.6, 0.9), pbr('red_sandstone_wall', [2, 0.3], { tint: '#9a8a80' }), gx, 4.3, FORT_Z - 1.2));
+      W.gateTorches = [-1, 1].map((sd) => { const T = torch(); T.position.set(gx + sd * 2.9, 1.2, FORT_Z - 1.0); scene.add(T); return T; });
+      for (const x of [-44, -22, 0, 22, 44]) { scene.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 3, 6), iron, x, 23.7, FORT_Z - 2.5)); const fl = mesh(new THREE.PlaneGeometry(1.8, 1.0), red, x + 0.9, 24.6, FORT_Z - 2.5, false); scene.add(fl); W.flags = (W.flags || []).concat(fl); }
+      for (const x of [-37, -26, -15, 6.5, 15, 27, 38]) { place('wooden_crate_01', x, FORT_Y, FORT_Z - 3.4, 1.0, x); scene.add(mesh(new THREE.CylinderGeometry(0.4, 0.36, 0.95, 14), pbr('wood_planks_dirt', [1, 1], { tint: '#8a5a32' }), x + 1.3, FORT_Y + 0.48, FORT_Z - 3.2)); } }
     W.torches = []; for (let x = -42; x <= 42; x += 6) { const T = torch(); T.position.set(x + 3, FORT_Y, FORT_Z + 0.2); scene.add(T); W.torches.push(T); }
     W.fortLights = [-30, -10, 10, 30].map((x) => { const L = new THREE.PointLight(0xff8a3a, 0, 28, 1.6); L.position.set(x, FORT_Y + 2, FORT_Z + 2); scene.add(L); return L; }); }
   // ---------- the palace courtyard (z = 140) ----------
