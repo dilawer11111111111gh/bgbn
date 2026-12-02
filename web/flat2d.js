@@ -175,7 +175,7 @@ export class Flat2D {
       for (let k = 0; k < 3; k++) { const rr = 190 + k * 34; g.strokeStyle = `rgba(255,255,255,${(wa ?? 0.8) * (0.9 - k * 0.22)})`; g.lineWidth = 10 - k * 2; g.beginPath(); g.arc(sx, sy, rr, R(90 - w0), R(90 - w1), w1 < w0 ? false : true); g.stroke(); } g.restore(); }
     if (p.prop) { const hd = (p.propHand === 'L' ? this.handL : this.handR) || this.handR; if (hd) this.prop(g, p.prop, hd); }
     // ---- head ----
-    const r = 116 * (o.head ?? 1.12), hx = 256 + (p.headX || 0) + B + (p.headLag || 0), hy = 400 - r + 26 + bob + sq * 22 + Math.abs(B) * 0.08;   // big head like the reference; bottom sits on the collar
+    const r = 116 * (o.head ?? 1.12), hx = 256 + (p.headX || 0) + B + (p.headLag || 0), hy = 400 - r + 26 + bob + sq * 22 + Math.abs(B) * 0.08 + (p.headY || 0);   // headY: head-only nod (px, + = down)   // big head like the reference; bottom sits on the collar
     const fsA = (p.fs || 0) * (p.fk ?? 0.5); this._fs = fsA;
     g.save(); g.translate(hx, hy); g.rotate(R(p.tilt || 0)); g.scale((1 + sq * 0.12) * (1 - 0.08 * fsA), (1 - sq * 0.1) * (1 + 0.12 * fsA));
     const TUa = clamp(p.turn || 0, -1, 1); if (!o.noEars) for (const s of [-1, 1]) { if (Math.abs(TUa) > 0.5 && Math.sign(TUa) === s) continue; const ex = s * r * (1.04 - (Math.abs(TUa) > 0.5 ? 0.5 * (Math.abs(TUa) - 0.5) : 0)) + TUa * 12, ey = 16; g.fillStyle = o.skin; g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.ellipse(ex, ey, 17, 25, s * 0.25, 0, 7); g.fill(); g.stroke(); g.lineWidth = 3.5; g.beginPath(); g.arc(ex + s * 2, ey, 9, s > 0 ? -1.1 : Math.PI - 1.1, s > 0 ? 1.1 : Math.PI + 1.1); g.stroke(); }

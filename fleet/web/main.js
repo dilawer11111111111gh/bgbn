@@ -9,7 +9,8 @@ import { POSE } from '../../web/roles.js';
 import { sstep, clamp, lerp } from '../../web/motion.js';
 import { installActing, keys, faceK, makeSky, dynamicCam, makeRenderer, makeLip, EZ } from '../../web/studio.js';
 import { WORDS } from './words.js';
-import { ENERGY } from './energy.js';
+import { ENERGY, ONSET } from './energy.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildWorld, PAL, FORT_Z, FORT_Y, canvasTex, counterBoard, fogTex } from './world.js';
 import { GENERAL_O, KING_O, RIVAL_O, COMMANDER_O, ARCHER_O, ROWER_O, SCARECROW_O } from './cast.js';
 export const DURATION = 48.06;
@@ -31,9 +32,21 @@ const toCamObj = (o, d, camPos) => { const v = V(camPos.x - o.position.x, 0, cam
 const CLOSED = { bigsmile: 'smile', laugh: 'smile', grin: 'smirk1', teeth: 'flat', scream: 'o', talk: 'line', yawn: 'line', psycho: 'smirk1' };
 const shut = (f, open) => { if (!f || open) return f; const o = typeof f === 'string' ? { ...(FACES[f] || FACES.neutral) } : { ...f }; if (!o.lip && CLOSED[o.mouth]) o.mouth = CLOSED[o.mouth]; return o; };
 // every character is ALIVE but never fidgety: slow breathing (body), a tiny head drift; big moves only when the story says so
+const WT = WORDS.map((w) => w[1]), ONS = new Set(ONSET.map((o) => o.toFixed(2)));
+const hsh = (n) => { const x = Math.sin(n * 91.7 + 7.3) * 43758.5453; return x - Math.floor(x); };
+function headLife(t, seed) {
+  if (t < WT[0]) return { headY: 0, tilt: 0, headX: 0 }; let k = 0; while (k < WT.length - 1 && t >= WT[k + 1]) k++;
+  const s0 = WT[k], d = clamp((k + 1 < WT.length ? WT[k + 1] : s0 + 0.4) - s0, 0.14, 0.6), u = clamp((t - s0) / d, 0, 1);
+  const e = ENERGY[Math.min(ENERGY.length - 1, Math.round(t * 30))] || 0, talk = clamp(e * 2.6, 0, 1), stress = ONS.has(s0.toFixed(2));
+  const tg = (j) => (hsh(j * 1.37 + seed) * 2 - 1) * (ONS.has((WT[j] ?? 0).toFixed(2)) ? 8 : 4.5);
+  const tilt = lerp(tg(k - 1), tg(k), EZ.out(Math.min(1, u * 2.4))) * (0.35 + 0.65 * talk);
+  const nod = (stress ? 12 : 5) * Math.sin(Math.PI * Math.min(1, u * 1.3)) * talk;
+  return { headY: nod, tilt, headX: tilt * 0.7 }; }
 const act = (C, pose, camPos) => { const T = Flat2D.T || 0, sd = (C.o.seed || 1) * 1.37, br = Math.sin(T * 2.0 + sd);
   const arm = (a) => (a ? [a[0] + 2.5 * br, a[1]] : a);
-  C.update({ e: 1, noIdle: true, noAcc: true, st: 0.014 * br, ...pose, bob: (pose.bob || 0) + 2.5 * br, armL: arm(pose.armL), armR: arm(pose.armR), face: shut(pose.face, pose.open) }, camPos); };
+  const life = pose.life ?? 1, hl = headLife(T, sd);
+  C.update({ e: 1, noIdle: true, noAcc: true, st: 0.014 * br, ...pose, bob: (pose.bob || 0) + 2.5 * br, armL: arm(pose.armL), armR: arm(pose.armR),
+    tilt: (pose.tilt || 0) + hl.tilt * life, headY: (pose.headY || 0) + hl.headY * life, headX: (pose.headX || 0) + hl.headX * life, face: shut(pose.face, pose.open) }, camPos); };
 
 // ---- instanced card crowds (scarecrows in the boats, archers on the wall): a few drawn templates shared by many cards ----
 function cardSet(optsFn, NT, N, shadow = true) { const tpl = Array.from({ length: NT }, (_, k) => new Flat2D({ ...K2, ...optsFn(k) }));
@@ -131,12 +144,12 @@ function setup(t, camPos) {
   // scarecrows stand in every boat (4 per boat) — grinning, arms out; they 'dance' while the drums bang
   if (t < 5.34 || W(t, 14.62, 45.08)) { const list = []; Wd.boats.forEach((b, i) => { b.updateMatrixWorld(true); [-2.0, -0.9, 0.2, 1.3].forEach((x, j) => { if (i === LEAD && (j === 3 || (W(t, 28.9, 30.3) && j === 2))) return; if (W(t, 19.06, 21.56) && i % 3 === 0 && j > 1) return;
       const w = b.localToWorld(V(x, -0.25, j % 2 ? 0.22 : -0.22)); const dance = 0; list.push({ x: w.x, y: w.y, z: w.z, k: (i + j) % 4, rz: b.rotation.x * 57 * 0.6 + dance * 57 }); }); });
-    drawSet(SCARE, camPos, list, (k) => ({ armL: [88, 4], armR: [92, -4], face: { eyes: 'dot', mouth: k % 2 ? 'smile' : 'smirk1', brow: 0.3 } })); }
+    drawSet(SCARE, camPos, list, (k) => ({ life: 0, armL: [88, 4], armR: [92, -4], face: { eyes: 'dot', mouth: k % 2 ? 'smile' : 'smirk1', brow: 0.3 } })); }
   // archers on the wall at night (drawing / loosing), throwing rocks at the end
   if (W(t, 2.48, 3.98) || W(t, 24.22, 38.96) || t >= 45.08) { const list = []; for (let i = 0; i < 52; i++) { const x = -39 + i * 1.55; if (Math.abs(x - 3.5) < 1.6) continue; list.push({ x, y: FORT_Y, z: FORT_Z - 2.5 - (i % 2) * 0.9, k: i % 4 }); }
-    const rocks = t >= 45.08, firing = W(t, 26.14, 38.96); drawSet(ARCH, camPos, list, (k) => rocks ? { armR: [150 - 110 * Math.max(0, Math.sin(t * 7 + k)), 20], armL: [40, -60], face: { eyes: 'lid', lid: 0.4, lidTilt: -0.4, mouth: 'teeth', brow: -1.1 } }
+    const rocks = t >= 45.08, firing = W(t, 26.14, 38.96); drawSet(ARCH, camPos, list, (k) => ({ life: 0.3, ...(rocks ? { armR: [150 - 110 * Math.max(0, Math.sin(t * 7 + k)), 20], armL: [40, -60], face: { eyes: 'lid', lid: 0.4, lidTilt: -0.4, mouth: 'teeth', brow: -1.1 } }
       : firing ? { armL: [90, 0], armR: [90 + 10 * Math.sin(t * 9 + k), -150 + 60 * Math.max(0, Math.sin(t * 9 + k))], prop: 'bow', propHand: 'L', face: { eyes: 'lid', lid: 0.45, lidTilt: -0.4, mouth: 'flat', brow: -1.0, look: [0, 0.6] } }
-      : { armL: [30, -20], armR: [30, -20], prop: 'bow', propHand: 'L', face: { eyes: 'lid', lid: 0.6, mouth: 'line', brow: 0.2, look: [0, 0.7] } }); }
+      : { armL: [30, -20], armR: [30, -20], prop: 'bow', propHand: 'L', face: { eyes: 'lid', lid: 0.6, mouth: 'line', brow: 0.2, look: [0, 0.7] } }) })); }
   const cr = (pose) => ({ e: 0.7, noIdle: true, noAcc: true, ...pose });
   const onLead = (C, lx, lz = 0) => { const b = Wd.boats[LEAD]; b.updateMatrixWorld(true); const w = b.localToWorld(V(lx, -0.25, lz)); C.place(w.x, w.y, w.z); return w; };
 
@@ -171,7 +184,7 @@ function setup(t, camPos) {
   if (W(t, 14.62, 19.06)) { GEN.place(0.3, 1.125, -0.8); const check = W(t, 18.2, 18.9);
     act(GEN, { armL: [40, -125], armR: [100, -20], prop: 'fan', propHand: 'R', ...(check ? { legL: [-80, -10], legR: [0, 0], st: 0.06, rz: -4 } : {}), lean: t > 17.4 ? 18 : 0,
       face: t < 17.4 ? { eyes: 'lid', lid: 0.3, mouth: 'smirk1', brow: 0.6, look: [-0.8, -0.2] } : check ? { eyes: 'wide', mouth: 'smallO', brow: 1.2, look: [0.6, 0.9] } : { eyes: 'tiny', mouth: 'line', brow: 1.3, look: [0, 1] } }, camPos);
-    if (t > 17.0) { GROUNDFOG.visible = true; GROUNDFOG.position.set(0.3, 1.125 + 0.3, -0.8 + 0.35); GROUNDFOG.lookAt(camPos.x, GROUNDFOG.position.y, camPos.z); GROUNDFOG.material.opacity = 0.97 * sstep(17.0, 17.4, t); } }
+    if (t > 17.0) { GROUNDFOG.visible = true; GROUNDFOG.position.set(0.3, 1.125 + 0.3, -0.8 + 0.35); GROUNDFOG.lookAt(camPos.x, GROUNDFOG.position.y, camPos.z); GROUNDFOG.material.opacity = 0.97 * sstep(17.0, 17.4, t) * (1 - sstep(18.7, 18.86, t)); } }
   // ======== 19.06 - 21.56 "He STUFFED every boat with straw soldiers": a rower crams straw into a scarecrow (it puffs up), another one is flung into a boat ========
   if (W(t, 19.06, 21.56)) { SCH.place(-0.6, 1.125, 0.6); const puff = t > 19.2 ? 1 + 0.35 * sstep(19.2, 19.5, t) + 0.12 * bounce(t, 19.5, 16, 4) : 1;
     act(SCH, { armL: [88, 4], armR: [92, -4], sx: puff, st: (puff - 1) * -0.3, face: t > 19.5 ? { eyes: 'dot', mouth: 'bigsmile', brow: 0.6 } : { eyes: 'dot', mouth: 'line', brow: 0 } }, camPos);
@@ -267,8 +280,35 @@ function camera() {
   pov(45.08, 48.2, (t) => L(V(12, 3.5, FORT_Z + 18), V(4.9, FORT_Y + 1.9, FORT_Z + 2.4), 45.08, 46.9, 'out')(t).add(V(-0.6, 0.1, -2.2).multiplyScalar(Math.max(0, t - 46.9) ** 1.3)), (t) => V(3.5, FORT_Y + 1.2, FORT_Z - 2).lerp(CMD.headWorld().add(V(0, -0.2, 0)), sstep(45.5, 46.9, t)), { fov: 44, zoomK: [[47.15, 1.3, 0.06]] });   // throwing rocks — BONK
 }
 
+// =================== DYNAMIC CAMERA RAIL ===================
+const shotCam = dynamicCam(CINE);
+const WHIP = [5.34, 12.04, 14.62, 19.06, 21.56, 27.06, 37.9, 38.96, 43.44, 45.08];   // whip-pans (new place, or a move that would pass through walls)
+const TV = (c) => ({ pos: V(...c.pos), look: V(...c.look), fov: c.fov, roll: c.roll });
+let FXS = { blur: 0, zoom: 0 };
+function camAt(t) {
+  const S = CINE.shots; let i = 0; while (i < S.length - 1 && t >= S[i + 1].t0) i++; FXS = { blur: 0, zoom: 0 };
+  const WH = 0.3, WA = 0.2, WB = 0.26;
+  for (const [b, ia, ib] of [[S[i].t0, i - 1, i], [S[i + 1] ? S[i + 1].t0 : 1e9, i, i + 1]]) {
+    if (ia < 0 || ib >= S.length) continue; const whip = WHIP.some((w) => Math.abs(w - b) < 0.02), sgn = Math.abs(b - 27.06) < 0.02 ? 1 : ib % 2 ? 1 : -1;   // 27.06: swing away from the tower
+    if (whip && t >= b - WA && t < b + WB) {   // WHIP-PAN between places
+      const before = t < b, C = TV(shotCam(before ? ia : ib, t)), fwd = C.look.clone().sub(C.pos), dist = fwd.length(); fwd.normalize();
+      const right = V().crossVectors(fwd, V(0, 1, 0)).normalize(), k = before ? EZ.in((t - (b - WA)) / WA) : 1 - EZ.out((t - b) / WB);
+      C.look.addScaledVector(right, (before ? 1 : -1) * sgn * dist * 1.7 * k); C.roll += sgn * 0.22 * k; C.fov += 6 * k; FXS.blur = k;
+      return C; }
+    if (!whip && Math.abs(t - b) < WH) {         // WHOOSH within a place
+      const u = (t - (b - WH)) / (2 * WH), w = EZ.io(u), pull = Math.sin(Math.PI * u), A = TV(shotCam(ia, t)), B = TV(shotCam(ib, t));
+      const look = A.look.clone().lerp(B.look, w), pos = A.pos.clone().lerp(B.pos, w), dir = pos.clone().sub(look), dist = dir.length();
+      pos.copy(look).addScaledVector(dir, 1 + 0.85 * pull).add(V(0, 0.18 * dist * pull, 0));
+      FXS.zoom = pull; return { pos, look, fov: lerp(A.fov, B.fov, w) + 9 * pull, roll: lerp(A.roll, B.roll, w) + sgn * 0.16 * pull }; } }
+  return TV(shotCam(i, t)); }
+const camOf = (i, t) => { const c = camAt(t); return { pos: c.pos.toArray(), look: c.look.toArray(), fov: c.fov, roll: c.roll }; };
+const RAIL = { shots: [{ t0: 0 }] };   // one continuous camera: the renderer never crossfades
+
 // =================== RENDER (a different light for every place) ===================
 const composer = makeComposer({ sat: 1.32, con: 1.12, bloom: 0.16 });
+const BLUR = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uDir: { value: 0 }, uZoom: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform float uDir; uniform float uZoom; varying vec2 vUv; void main(){ vec4 c = vec4(0.0); for (int i = 0; i < 16; i++) { float f = float(i) / 15.0 - 0.5; vec2 uv = vUv + vec2(uDir * f, 0.0); uv = 0.5 + (uv - 0.5) * (1.0 - uZoom * (f + 0.5)); c += texture2D(tDiffuse, clamp(uv, 0.001, 0.999)); } gl_FragColor = c / 16.0; }' });
+composer.addPass(BLUR);
 const SKY = makeSky();
 const fogNight = new THREE.FogExp2(0x142232, 0.028), fogDawn = new THREE.FogExp2(0xe8b8a0, 0.008);
 const look = (t, cpos) => { const m = MOOD(t), night = m === 'night', dawn = m === 'dawn';
@@ -276,11 +316,11 @@ const look = (t, cpos) => { const m = MOOD(t), night = m === 'night', dawn = m =
   const tg = sun.target.position; const d = V(cpos.x - tg.x, 0, cpos.z - tg.z).normalize().applyAxisAngle(V(0, 1, 0), 0.8); sun.position.copy(tg).addScaledVector(d, 45).add(V(0, dawn ? 14 : 55, 0));
   if (night) { scene.fog = fogNight; R.toneMappingExposure = 1.05; composer.grade.uniforms.uTint.value.set(0.92, 0.97, 1.03); }
   if (dawn) { scene.fog = fogDawn; sun.color.set(0xffa868); sun.intensity = 2.2; hemi.color.set(0xffc8a8); composer.grade.uniforms.uTint.value.set(1.12, 0.97, 0.86); }
-  if (m === 'day' && t < 15) composer.grade.uniforms.uTint.value.set(1.06, 1.0, 0.94); };
-const camOf = dynamicCam(CINE);
-makeRenderer({ CINE, camOf, setup, fx, look, composer, DURATION, minY: 0.3, impacts: [4.7, 6.98, 8.5, 19.5, 21.0, 22.86, 26.14, 29.0, 29.3, 29.76, 32.46, 33.8, 34.66, 44.48, 47.15] });
+  if (m === 'day' && t < 15) composer.grade.uniforms.uTint.value.set(1.06, 1.0, 0.94);
+  BLUR.uniforms.uDir.value = 0.14 * FXS.blur; BLUR.uniforms.uZoom.value = 0.07 * FXS.zoom; BLUR.enabled = FXS.blur > 0.02 || FXS.zoom > 0.02; };
+makeRenderer({ CINE: RAIL, camOf, setup, fx, look, composer, DURATION, minY: 0.3, impacts: [4.7, 6.98, 8.5, 19.5, 21.0, 22.86, 26.14, 29.0, 29.3, 29.76, 32.46, 33.8, 34.66, 44.48, 47.15] });
 window.__d = () => ({ GEN, KING, RIVAL, CMD, cam, scene, CINE, Wd });
-window.__camAt = (f) => { const t = f / 30, S = CINE.shots; let i = 0; while (i < S.length - 1 && t >= S[i + 1].t0) i++; return { ...camOf(i, t), shot: i }; };
+window.__camAt = (f) => ({ ...camOf(0, f / 30), shot: 0 });
 (async () => {
   await loadModels(['boulder_01', 'rock_moss_set_01', 'wooden_crate_01']);
   await sky('kloofendal_48d_partly_cloudy_puresky', { env: 0.85 });
