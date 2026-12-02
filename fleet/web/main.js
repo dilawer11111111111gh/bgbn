@@ -26,8 +26,9 @@ const K = { scene, res: 2.4, wide: true, headroom: 420 }, K2 = { scene, res: 1.6
 const GEN = new Flat2D({ ...K, ...GENERAL_O }), KING = new Flat2D({ ...K, ...KING_O }), RIVAL = new Flat2D({ ...K, ...RIVAL_O }), CMD = new Flat2D({ ...K, ...COMMANDER_O });
 const ROW = [0, 1, 2].map((k) => new Flat2D({ ...K2, ...ROWER_O(k) }));
 const SCH = new Flat2D({ ...K, ...SCARECROW_O(1) }), SC2 = new Flat2D({ ...K2, ...SCARECROW_O(2) });   // hero scarecrows for the close-ups
-const GUARDS = [0, 1].map((k) => new Flat2D({ ...K2, ...GUARD_O(k) })), OFFS = [0, 1, 2, 3].map((k) => new Flat2D({ ...K2, ...OFFICIAL_O(k) }));
+const GUARDS = [0, 1].map((k) => new Flat2D({ ...K2, ...GUARD_O(k) })), OFFS = [0, 1, 2, 3, 4, 5].map((k) => new Flat2D({ ...K2, ...OFFICIAL_O(k) }));
 const PEOPLE = [GEN, KING, RIVAL, CMD, ...ROW, SCH, SC2, ...GUARDS, ...OFFS];
+GEN.o.tag = 'GEN'; KING.o.tag = 'KING'; RIVAL.o.tag = 'RIVAL'; CMD.o.tag = 'CMD'; ROW[0].o.tag = 'ROW0'; SCH.o.tag = 'SCH';
 const hide = (c) => { c.mesh.visible = false; c.mesh.rotation.z = 0; c.mesh.scale.set(1, 1, 1); if (c.shadow) { c.shadow.visible = false; c.shadow.scale.set(1, 1, 1); } };
 const toCamObj = (o, d, camPos) => { const v = V(camPos.x - o.position.x, 0, camPos.z - o.position.z).normalize().multiplyScalar(d); o.position.add(v); };
 const CLOSED = { bigsmile: 'smile', laugh: 'smile', grin: 'smirk1', teeth: 'flat', scream: 'o', talk: 'line', yawn: 'line', psycho: 'smirk1' };
@@ -43,11 +44,18 @@ function headLife(t, seed) {
   const tilt = lerp(tg(k - 1), tg(k), EZ.out(Math.min(1, u * 2.4))) * (0.35 + 0.65 * talk);
   const nod = (stress ? 12 : 5) * Math.sin(Math.PI * Math.min(1, u * 1.3)) * talk;
   return { headY: nod, tilt, headX: tilt * 0.7 }; }
+// the character the narration is about right now: they 'perform' the stressed words (squash → stretch pop, free arm flicks, brows jump)
+const FOCUS = [[5.34, 'GEN'], [8.26, 'KING'], [9.16, 'GEN'], [12.04, 'RIVAL'], [19.06, 'GEN'], [21.56, 'ROW0'], [24.22, 'GEN'], [27.06, 'CMD'], [30.24, 'SCH'], [35.42, 'GEN'], [38.96, 'CMD'], [43.44, 'GEN'], [45.08, 'RIVAL'], [99, 'CMD']];
+const focusAt = (t) => FOCUS.find((f) => t < f[0])[1];
+function accent(t) { let k = -1; for (let j = 0; j < WT.length && WT[j] <= t; j++) if (ONS.has(WT[j].toFixed(2))) k = j; if (k < 0) return 0; const u = t - WT[k]; if (u > 0.7) return 0;
+  return u < 0.07 ? -0.6 * (u / 0.07) : Math.exp(-(u - 0.07) * 7) * Math.cos((u - 0.07) * 16); }   // -0.6 squash (anticipation) → +1 stretch → springy settle
 const act = (C, pose, camPos) => { const T = Flat2D.T || 0, sd = (C.o.seed || 1) * 1.37, br = Math.sin(T * 2.0 + sd);
-  const arm = (a) => (a ? [a[0] + 2.5 * br, a[1]] : a);
+  const ac = C.o.tag && C.o.tag === focusAt(T) && !pose.calm ? accent(T) : 0;
+  const arm = (a, k) => (a ? [a[0] + 2.5 * br + k * 14 * Math.max(0, ac), a[1] + k * 10 * Math.max(0, ac)] : a);
   const life = pose.life ?? 1, hl = headLife(T, sd);
-  C.update({ e: 1, noIdle: true, noAcc: true, st: 0.014 * br, ...pose, bob: (pose.bob || 0) + 2.5 * br, armL: arm(pose.armL), armR: arm(pose.armR),
-    tilt: (pose.tilt || 0) + hl.tilt * life, headY: (pose.headY || 0) + hl.headY * life, headX: (pose.headX || 0) + hl.headX * life, face: shut(pose.face, pose.open) }, camPos); };
+  let face = pose.face; if (ac > 0.3 && face && typeof face === 'object' && face.brow !== undefined && !face.lip) face = { ...face, brow: face.brow + 0.45 * Math.sign(face.brow || 1) * ac };
+  C.update({ e: 1, noIdle: true, noAcc: true, st: 0.014 * br, ...pose, st: (pose.st ?? 0.014 * br) + 0.075 * ac, bob: (pose.bob || 0) + 2.5 * br - 6 * Math.min(0, ac), armL: arm(pose.armL, 1), armR: arm(pose.armR, pose.prop ? 0.4 : 1),
+    tilt: (pose.tilt || 0) + hl.tilt * life, headY: (pose.headY || 0) + hl.headY * life, headX: (pose.headX || 0) + hl.headX * life, face: shut(face, pose.open) }, camPos); };
 
 // ---- instanced card crowds (scarecrows in the boats, archers on the wall): a few drawn templates shared by many cards ----
 function cardSet(optsFn, NT, N, shadow = true) { const tpl = Array.from({ length: NT }, (_, k) => new Flat2D({ ...K2, ...optsFn(k) }));
@@ -134,7 +142,7 @@ function setup(t, camPos) {
   const mood = MOOD(t), night = mood === 'night';
   const lantOff = W(t, 30.24, 35.42);   // the orbit + explainer shots pass right by the stern: no flare, no blown-out bale
   LANT.userData.light.visible = night && !lantOff; LANT.userData.light.intensity = 26 * (1 + 0.08 * Math.sin(t * 9)); LANT.visible = (night || t < 5.34) && !lantOff;
-  const inPal = W(t, 5.34, 12.04); PALL.forEach((Lg) => { Lg.visible = inPal; Lg.intensity = 5; });
+  const inPal = W(t, 5.34, 12.04); PALL.forEach((Lg) => { Lg.visible = inPal; Lg.intensity = 3; }); if (inPal) { R.toneMappingExposure = 0.78; }
   Wd.fortLights.forEach((Lg) => (Lg.visible = night));
   (Wd.flags || []).forEach((f, i) => { f.rotation.y = 0.25 * Math.sin(t * 3 + i); f.scale.x = 1 + 0.06 * Math.sin(t * 7 + i); }); (Wd.gateTorches || []).forEach((T, i) => { T.userData.flame.scale.set(0.55 + 0.08 * Math.sin(t * 15 + i), 0.85 + 0.12 * Math.sin(t * 12 + i), 1); T.userData.flame.visible = night || mood === 'dawn'; });
   Wd.torches.forEach((T, i) => { T.userData.flame.scale.set(0.55 + 0.08 * Math.sin(t * 17 + i), 0.85 + 0.12 * Math.sin(t * 13 + i * 2), 1); T.userData.flame.visible = night || mood === 'dawn'; });
@@ -172,8 +180,8 @@ function setup(t, camPos) {
     RIVAL.place(S.x - 2.4, S.y + 1.0, S.z - 6.6); act(RIVAL, { armL: [55, -150], armR: [55, -150], rz: t > 8.26 ? -6 : 0, face: t > 8.26 ? { eyes: 'lid', lid: 0.45, lidTilt: -0.4, mouth: 'grin', brow: -0.9, look: [0.8, 0.5] } : { eyes: 'lid', lid: 0.5, mouth: 'smirk1', brow: -0.5, look: [0.8, 0.3] } }, camPos); }
   // ======== the court (5.34 - 12.04): guards flank the throne, officials line the carpet and react ========
   if (W(t, 5.34, 12.04)) { const S = PAL; GUARDS.forEach((Gd, k) => { const sx = k ? 1 : -1; Gd.place(S.x + sx * 3.25, S.y + 1.0, S.z - 6.3); act(Gd, { life: 0.25, armR: [12, 4], armL: [30, -40], prop: 'spear', propHand: 'R', propFront: true, face: { eyes: 'lid', lid: 0.45, mouth: 'flat', brow: -0.6, look: [-sx * 0.4, 0] } }, camPos); });
-    OFFS.forEach((O, k) => { const sx = k % 2 ? 1 : -1, z = k < 2 ? -3.2 : -0.6; O.place(S.x + sx * 2.5, S.y + 0.2, S.z + z); const gasp = W(t, 8.32, 9.2);
-      act(O, { life: 0.6, armL: [40, -125], armR: [40, -125], lean: gasp ? -8 : 8, st: gasp ? 0.06 : 0, face: gasp ? { eyes: 'wide', mouth: 'o', brow: 1.3, open: true } : t > 9.16 ? { eyes: 'lid', lid: 0.35, mouth: 'line', brow: 0.6, look: [sx * -0.8, 0] } : { eyes: 'lid', lid: 0.45, mouth: 'smirk1', brow: 0.2, look: [0, -0.5] }, open: gasp }, camPos); }); }
+    OFFS.forEach((O, k) => { const sx = k % 2 ? 1 : -1, z = [-3.4, -3.4, -1.2, -1.2, 1.0, 1.0][k]; O.place(S.x + sx * (2.55 + (k >> 1) * 0.12), S.y + 0.2, S.z + z); const gasp = W(t, 8.32, 9.2);
+      act(O, { life: 0.6, armL: [70, -100], armR: [70, -100], prop: 'tablet', propHand: 'R', propFront: true, lean: gasp ? -8 : 8, st: gasp ? 0.06 : 0, face: gasp ? { eyes: 'wide', mouth: 'o', brow: 1.3, open: true } : t > 9.16 ? { eyes: 'lid', lid: 0.35, mouth: 'line', brow: 0.6, look: [sx * -0.8, 0] } : { eyes: 'lid', lid: 0.45, mouth: 'smirk1', brow: 0.2, look: [0, -0.5] }, open: gasp }, camPos); }); }
   // ======== 9.16 - 12.04 "His rival hid every feather in the kingdom, JUST TO BE SURE": tiptoes off with a bulging feather sack, then plucks the general's own plume ========
   GEN.o.plume = t >= 11.5 && t < 38.96 ? false : '#f6f2ea';
   if (W(t, 9.16, 12.04)) { const S = PAL; GEN.place(S.x + 1.3, S.y + 0.2, S.z + 1.9); const plucked = t > 11.5;
@@ -280,12 +288,12 @@ function camera() {
   pov(27.06, 30.24, fly([[27.06, V(9, FORT_Y + 5.5, -45)], [28.0, V(5, FORT_Y + 2, -36)], [28.9, lead(1.0, 1.5, -3.4)], [30.24, lead(0.5, 1.4, -2.6)]]), fly([[27.06, V(-2, 0.6, -18)], [28.0, V(-2, 1, -17)], [28.9, lead(0.4, 1.05, -0.3)], [30.24, lead(0.4, 1.05, -0.3)]]), { fov: 44, push: 1.0, zoomK: [[29.3, 1.08, 0.06], [29.76, 1.16, 0.06]] });   // arrows rain… thunk thunk THUNK
   pov(30.24, 32.96, (t) => { const a = lerp(0.85, -0.55, sstep(30.24, 32.96, t)); return bw(0.2, 0.55, 0)().add(V(Math.sin(a) * 5.6, 2.4, Math.cos(a) * 5.6)); }, bw(0.2, 0.55, 0), { fov: 46, push: 1.0 });   // orbit while the boat heels and spins
   pov(32.96, 35.42, (t) => bw(-1.1, 1.6, -4.4)().lerp(bw(2.4, 1.4, -3.8)(), sstep(34.0, 34.5, t)).add(V(0, -0.1 * (t - 32.96), 0.3 * (t - 32.96))), (t) => bw(-1.3, 0.9, -0.4)().lerp(bw(0.6, 0.35, -0.7)(), sstep(34.0, 34.5, t)), { fov: 44 });   // ping vs. catch
-  pov(35.42, 37.9, L(V(6.4, FORT_Y + 2.6, FORT_Z - 6.4), V(4.8, FORT_Y + 3.6, FORT_Z - 4.2), 35.42, 37.9), () => V(-2, -0.5, -13), { fov: 56, push: 1.0 });   // crane over the commander's shoulder into the fog
+  pov(35.42, 37.9, L(V(5.6, FORT_Y + 2.3, FORT_Z - 8.6), V(4.6, FORT_Y + 2.7, FORT_Z - 7.4), 35.42, 37.9), () => V(3, 2.4, -13), { fov: 56, push: 1.0 });   // crane over the commander's shoulder into the fog
   shot(37.9, 38.96, { rig: 'push', at: head(CMD, -0.2), size: 1.9, az: 8, el: 4, fov: 32, push: 1.08, zoomK: [[37.92, 1.3, 0.06]] });   // twenty scarecrows → twenty thousand men
   pov(38.96, 43.44, fly([[38.96, (t) => V(-10, 7, bz(t) + 9)], [40.6, (t) => V(-4, 4.2, bz(t) + 6)], [41.9, (t) => V(-0.4, 2.1, bz(t) + 3.4)], [43.44, (t) => V(-0.45, 1.95, bz(t) + 2.8)]]),
     fly([[38.96, (t) => fleetPos(LEAD, t).clone().add(V(1, 1, 0))], [40.6, (t) => fleetPos(LEAD, t).clone().add(V(1, 1.2, 0))], [41.9, head(GEN, -0.3)], [43.44, head(GEN, -0.3)]]), { fov: 40, push: 1.0 });   // sunrise fleet → THANKS FOR THE ARROWS!
-  pov(43.44, 45.08, L(V(0.2, 2.0, 5.4), V(0.9, 1.6, 4.2), 43.44, 45.08), (t) => V(1.7, lerp(1.6, 0.5, sstep(44.06, 44.7, t)), 0.9), { fov: 46, push: 1.0 });   // follow the fall to the SPLASH
-  pov(45.08, 48.2, (t) => L(V(12, 3.5, FORT_Z + 18), V(4.9, FORT_Y + 1.9, FORT_Z + 2.4), 45.08, 46.9, 'out')(t).add(V(-0.6, 0.1, -2.2).multiplyScalar(Math.max(0, t - 46.9) ** 1.3)), (t) => V(3.5, FORT_Y + 1.2, FORT_Z - 2).lerp(CMD.headWorld().add(V(0, -0.2, 0)), sstep(45.5, 46.9, t)), { fov: 44, zoomK: [[47.15, 1.3, 0.06]] });   // throwing rocks — BONK
+  pov(43.44, 45.08, (t) => V(lerp(0.2, 0.6, sstep(43.44, 45.08, t)), 2.0 - 0.35 * sstep(43.44, 44.06, t) + 1.9 * sstep(44.06, 44.8, t), lerp(5.4, 4.7, sstep(43.44, 45.08, t))), (t) => V(lerp(1.7, 2.3, sstep(44.06, 44.7, t)), lerp(1.6, 0.15, sstep(44.06, 44.7, t)), 0.9), { fov: 46, push: 1.0 });   // follow the fall to the SPLASH
+  pov(45.08, 48.2, (t) => L(V(12, 3.5, FORT_Z + 18), V(5.8, FORT_Y + 2.1, FORT_Z + 2.6), 45.08, 46.9, 'out')(t).add(V(-0.6, 0.1, -2.2).multiplyScalar(Math.max(0, t - 46.9) ** 1.3)), (t) => V(3.5, FORT_Y + 1.2, FORT_Z - 2).lerp(CMD.headWorld().add(V(0, -0.2, 0)), sstep(45.5, 46.9, t)), { fov: 44, zoomK: [[47.15, 1.3, 0.06]] });   // throwing rocks — BONK
 }
 
 // =================== DYNAMIC CAMERA RAIL ===================
@@ -318,13 +326,14 @@ const BLUR = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uDir: { val
   fragmentShader: 'uniform sampler2D tDiffuse; uniform float uDir; uniform float uZoom; varying vec2 vUv; void main(){ vec4 c = vec4(0.0); for (int i = 0; i < 16; i++) { float f = float(i) / 15.0 - 0.5; vec2 uv = vUv + vec2(uDir * f, 0.0); uv = 0.5 + (uv - 0.5) * (1.0 - uZoom * (f + 0.5)); c += texture2D(tDiffuse, clamp(uv, 0.001, 0.999)); } gl_FragColor = c / 16.0; }' });
 composer.addPass(BLUR);
 const SKY = makeSky();
-const fogNight = new THREE.FogExp2(0x142232, 0.028), fogDawn = new THREE.FogExp2(0xe8b8a0, 0.008);
+const fogNight = new THREE.FogExp2(0x142232, 0.028), fogDawn = new THREE.FogExp2(0xe8cc98, 0.008);
 const look = (t, cpos) => { const m = MOOD(t), night = m === 'night', dawn = m === 'dawn';
-  SKY.update(cpos, night, composer.grade, dawn ? { top: 0x5a78c8, bot: 0xf2a878, cloud: 0xffc8a8 } : null);
+  SKY.update(cpos, night, composer.grade, dawn ? { top: 0x6a9ad8, bot: 0xf6c878, cloud: 0xfff0c8 } : null);
   const tg = sun.target.position; const d = V(cpos.x - tg.x, 0, cpos.z - tg.z).normalize().applyAxisAngle(V(0, 1, 0), 0.8); sun.position.copy(tg).addScaledVector(d, 45).add(V(0, dawn ? 14 : 55, 0));
   if (night) { scene.fog = fogNight; R.toneMappingExposure = 1.05; composer.grade.uniforms.uTint.value.set(0.92, 0.97, 1.03); }
-  if (dawn) { scene.fog = fogDawn; sun.color.set(0xffa868); sun.intensity = 2.2; hemi.color.set(0xffc8a8); composer.grade.uniforms.uTint.value.set(1.12, 0.97, 0.86); }
-  if (m === 'day' && t < 15) composer.grade.uniforms.uTint.value.set(1.06, 1.0, 0.94);
+  if (dawn) { scene.fog = fogDawn; sun.color.set(0xffc898); sun.intensity = 2.2; hemi.color.set(0xffe0c8); composer.grade.uniforms.uTint.value.set(1.05, 0.99, 0.92); }
+  if (m === 'day' && t < 15) { composer.grade.uniforms.uTint.value.set(1.02, 1.0, 0.97); if (W(t, 5.34, 12.04)) R.toneMappingExposure = 0.78; }
+  composer.grade.uniforms.uSat.value = W(t, 5.34, 12.04) ? 1.12 : dawn ? 1.12 : 1.25;
   BLUR.uniforms.uDir.value = 0.14 * FXS.blur; BLUR.uniforms.uZoom.value = 0.07 * FXS.zoom; BLUR.enabled = FXS.blur > 0.02 || FXS.zoom > 0.02; };
 makeRenderer({ CINE: RAIL, camOf, setup, fx, look, composer, DURATION, minY: 0.3, impacts: [4.7, 6.98, 8.5, 19.5, 21.0, 22.86, 26.14, 29.0, 29.3, 29.76, 32.46, 33.8, 34.66, 44.48, 47.15] });
 window.__d = () => ({ GEN, KING, RIVAL, CMD, cam, scene, CINE, Wd });

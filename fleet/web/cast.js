@@ -4,7 +4,7 @@ const HAIR = ['#2a1c16', '#6a3a1e', '#c8642a', '#9a9a9a', '#3a2418'];
 export const GENERAL_O = { body: 'robe', coat: '#1f7a6e', trim: '#f2ead8', collarCol: '#f6f2ea', sash: '#c8302a', tassel: '#c8302a', shirt: '#f6f2ea', roundel: '#f2ead8', sleeves: true, sleeveCol: '#1f7a6e',
   hat: 'plumecap', hatCol: '#1e2a3a', band: '#c8302a', plume: '#f6f2ea', hair: '#1e1a18', hairStyle: 'side', mustache: true, width: 1.12, size: 2.0, rest: 'behind', seed: 5 };
 // the king: huge round red dragon robe, gold trims, gold roundel, gold sash, crown, big white beard (the only gold in the film)
-export const KING_O = { body: 'robe', coat: '#b81e28', trim: '#f2c63a', collarCol: '#f2c63a', sash: '#f2c63a', tassel: '#f2c63a', roundel: '#f2c63a', shirt: '#fbf3d8', sleeves: true, sleeveCol: '#b81e28',
+export const KING_O = { body: 'robe', coat: '#e8b41e', trim: '#8a1018', collarCol: '#8a1018', sash: '#8a1018', tassel: '#8a1018', roundel: '#c8401a', shirt: '#fbf3d8', sleeves: true, sleeveCol: '#e8b41e',
   hat: 'crown', band: '#6a1020', hair: '#f4f2ee', hairStyle: 'side', beard: '#f4f2ee', mustache: true, width: 1.8, size: 2.1, rest: 'behind', seed: 3 };
 // the sneaky rival advisor: tall, thin, dark violet robe with black trims, purple sash, tall winged hat, goatee
 export const RIVAL_O = { body: 'robe', coat: '#4a2a6a', trim: '#1a1424', collarCol: '#1a1424', sash: '#8a4ac8', shirt: '#e8dcf4', motif: false, sleeves: true, sleeveCol: '#4a2a6a',
