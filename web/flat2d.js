@@ -314,6 +314,44 @@ export class Flat2D {
       else if (o.bow) { g.fillStyle = o.bow; g.strokeStyle = INK; g.lineWidth = 3; g.beginPath(); g.moveTo(256, top + 12); g.lineTo(256 - 24, top); g.lineTo(256 - 24, top + 26); g.closePath(); g.moveTo(256, top + 12); g.lineTo(256 + 24, top); g.lineTo(256 + 24, top + 26); g.closePath(); g.fill(); g.stroke(); }
       return;
     }
+    if (type === 'robe') {       // long court robe: wrap collar (right over left), wide sash with hanging ends, trimmed hem, front panel, gold roundel
+      const L = o.short ? 0 : 70, wt = 50, wb = o.short ? 74 : 96, trim = o.trim || '#f2c63a', bot = hem + L;
+      const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push([256 + wt + (wb - wt) * Math.pow(u, 0.8), top + 8 + (bot - top - 8) * u]); }
+      pts.push([256 + wb - 6, bot + 8]); pts.push([256 - wb + 6, bot + 8]); for (let i = 12; i >= 0; i--) { const u = i / 12; pts.push([256 - wt - (wb - wt) * Math.pow(u, 0.8), top + 8 + (bot - top - 8) * u]); }
+      pts.push([256 - wt + 10, top - 2]); pts.push([256 + wt - 10, top - 2]);
+      this.wpath(g, pts); g.fillStyle = o.coat; g.fill(); g.save(); this.wpath(g, pts); g.clip(); this.pattern(g, o, top, bot);
+      this.hatch(g, 256 + 28, top, 256 + 110, bot + 10, shade(o.coat, 0.5), 8, 0.45);
+      g.strokeStyle = INK; g.lineWidth = 3;
+      g.fillStyle = trim; g.fillRect(256 - 130, bot - 22, 260, 30); g.beginPath(); g.moveTo(256 - 130, bot - 22); g.lineTo(256 + 130, bot - 22); g.stroke();   // hem band
+      if (o.motif !== false) { g.fillStyle = shade(trim, 0.8); for (let x = -120; x < 130; x += 26) { g.beginPath(); g.moveTo(256 + x, bot - 8); g.lineTo(256 + x + 9, bot - 18); g.lineTo(256 + x + 18, bot - 8); g.lineTo(256 + x + 9, bot + 2); g.closePath(); g.fill(); } }
+      const sy = top + 150; g.fillStyle = trim; g.fillRect(256 - 13, sy, 26, bot - sy); g.strokeRect(256 - 13, sy, 26, bot - sy);   // front panel
+      if (o.roundel) { const cy = sy + (bot - sy) * 0.45, rr = 34; g.fillStyle = o.roundel; g.beginPath(); g.arc(256, cy, rr, 0, 7); g.fill(); g.lineWidth = 3.5; g.stroke(); g.strokeStyle = shade(o.roundel, 0.55); g.lineWidth = 4;
+        g.beginPath(); for (let k = 0; k <= 40; k++) { const a = k / 40 * Math.PI * 3.2, r2 = 4 + k * 0.62; g.lineTo(256 + Math.cos(a) * r2, cy + Math.sin(a) * r2); } g.stroke(); g.strokeStyle = INK; }
+      g.restore(); this.outline(g, pts, 6);
+      // wrap collar: two broad trim bands crossing on the chest (right over left)
+      const band = (x0, y0, x1, y1, w) => { g.lineCap = 'butt'; g.strokeStyle = INK; g.lineWidth = w + 7; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = o.collarCol || trim; g.lineWidth = w; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+      g.fillStyle = o.shirt || '#fbf6ec'; g.beginPath(); g.moveTo(256 - 26, top); g.lineTo(256 + 26, top); g.lineTo(256, top + 70); g.closePath(); g.fill();
+      band(256 + 30, top - 2, 256 - 8, top + 120, 20); band(256 - 30, top - 2, 256 + 16, top + 100, 20);
+      // sash: wide belt with a knot and two hanging ends
+      const sc = o.sash || shade(o.coat, 0.6); g.fillStyle = sc; g.strokeStyle = INK; g.lineWidth = 4; g.beginPath(); g.roundRect(256 - wt - 18, sy - 18, (wt + 18) * 2, 36, 8); g.fill(); g.stroke();
+      g.beginPath(); g.ellipse(256 - 24, sy, 17, 14, 0, 0, 7); g.fill(); g.stroke();
+      for (const [dx, ln] of [[-34, 96], [-16, 78]]) { g.beginPath(); g.moveTo(256 + dx - 8, sy + 10); g.lineTo(256 + dx + 8, sy + 10); g.lineTo(256 + dx + 10, sy + ln); g.lineTo(256 + dx, sy + ln + 12); g.lineTo(256 + dx - 10, sy + ln); g.closePath(); g.fill(); g.stroke(); }
+      if (o.tassel) { g.fillStyle = o.tassel; g.beginPath(); g.arc(256 + 34, sy + 36, 9, 0, 7); g.fill(); g.stroke(); g.strokeStyle = o.tassel; g.lineWidth = 4; for (let k = -2; k <= 2; k++) { g.beginPath(); g.moveTo(256 + 34 + k * 3, sy + 44); g.lineTo(256 + 34 + k * 4, sy + 84); g.stroke(); } g.strokeStyle = INK; }
+      return;
+    }
+    if (type === 'armor') {      // lamellar armour coat: rows of plates, round chest mirror, shoulder guards, belt, skirt flaps with trim
+      const pts = shapeBell(54, 78); this.wpath(g, pts); g.fillStyle = o.coat; g.fill(); g.save(); this.wpath(g, pts); g.clip();
+      const pl = o.plate || '#8a8f9a'; g.strokeStyle = shade(pl, 0.45); g.lineWidth = 2.2;
+      for (let row = 0, y = top + 24; y < hem - 70; y += 22, row++) for (let x = -120 + (row % 2) * 12; x < 130; x += 24) { g.fillStyle = shade(pl, 0.86 + 0.14 * ((row + x / 24) % 2)); g.beginPath(); g.roundRect(256 + x, y, 22, 20, 5); g.fill(); g.stroke(); }
+      this.hatch(g, 256 + 30, top, 256 + 100, hem + 10, shade(o.coat, 0.45), 8, 0.4);
+      g.restore(); this.outline(g, pts, 6);
+      g.strokeStyle = INK; g.lineWidth = 4;
+      g.fillStyle = o.mirror || '#d8b04a'; g.beginPath(); g.arc(256, top + 78, 26, 0, 7); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,0.55)'; g.beginPath(); g.ellipse(248, top + 70, 8, 5, -0.6, 0, 7); g.fill();
+      g.fillStyle = o.trim || '#c8202a'; g.beginPath(); g.roundRect(256 - 70, hem - 94, 140, 22, 6); g.fill(); g.stroke(); g.fillStyle = '#e8c86a'; g.beginPath(); g.roundRect(256 - 12, hem - 98, 24, 30, 5); g.fill(); g.stroke();
+      for (const dx of [-52, 0, 52]) { g.fillStyle = shade(pl, 0.8); g.beginPath(); g.roundRect(256 + dx - 24, hem - 72, 48, 66, 8); g.fill(); g.stroke(); g.fillStyle = o.trim || '#c8202a'; g.fillRect(256 + dx - 22, hem - 16, 44, 10); }
+      for (const sx of [-1, 1]) { g.fillStyle = shade(pl, 0.95); g.beginPath(); g.ellipse(256 + sx * 60, top + 18, 40, 24, sx * 0.35, Math.PI, 0); g.closePath(); g.fill(); g.stroke(); g.strokeStyle = shade(pl, 0.45); g.lineWidth = 2.5; for (let k = 1; k <= 2; k++) { g.beginPath(); g.ellipse(256 + sx * 60, top + 18 + k * 4, 40 - k * 8, 22 - k * 6, sx * 0.35, Math.PI, 0); g.stroke(); } g.strokeStyle = INK; g.lineWidth = 4; }
+      return;
+    }
     if (type === 'polo') {       // golf polo: soft collar, button placket, short sleeves (o.sleeves), optional pattern
       if (o.pants) { g.fillStyle = o.pants.col; g.strokeStyle = INK; g.lineWidth = 6; g.beginPath(); g.moveTo(256 - 54, hem - 70); g.lineTo(256 + 54, hem - 70); g.lineTo(256 + 50, hem + 20); g.quadraticCurveTo(256, hem + 34, 256 - 50, hem + 20); g.closePath(); g.fill(); g.stroke(); }
       const pts = shapeBell(46, 60).map(([x, y]) => [x, top + (y - top) * (o.pants ? 0.9 : 1)]); this.wpath(g, pts); g.fillStyle = o.coat; g.fill(); g.save(); this.wpath(g, pts); g.clip(); this.pattern(g, o, top, hem);

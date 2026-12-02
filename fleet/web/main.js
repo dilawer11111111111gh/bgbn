@@ -12,7 +12,7 @@ import { WORDS } from './words.js';
 import { ENERGY, ONSET } from './energy.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildWorld, PAL, FORT_Z, FORT_Y, canvasTex, counterBoard, fogTex } from './world.js';
-import { GENERAL_O, KING_O, RIVAL_O, COMMANDER_O, ARCHER_O, ROWER_O, SCARECROW_O } from './cast.js';
+import { GENERAL_O, KING_O, RIVAL_O, COMMANDER_O, ARCHER_O, ROWER_O, SCARECROW_O, GUARD_O, OFFICIAL_O } from './cast.js';
 export const DURATION = 48.06;
 const W = (t, a, b) => t >= a && t < b;
 const P = (k) => (typeof POSE[k] === 'function' ? POSE[k](Flat2D.T || 0) : POSE[k]);
@@ -26,7 +26,8 @@ const K = { scene, res: 2.4, wide: true, headroom: 420 }, K2 = { scene, res: 1.6
 const GEN = new Flat2D({ ...K, ...GENERAL_O }), KING = new Flat2D({ ...K, ...KING_O }), RIVAL = new Flat2D({ ...K, ...RIVAL_O }), CMD = new Flat2D({ ...K, ...COMMANDER_O });
 const ROW = [0, 1, 2].map((k) => new Flat2D({ ...K2, ...ROWER_O(k) }));
 const SCH = new Flat2D({ ...K, ...SCARECROW_O(1) }), SC2 = new Flat2D({ ...K2, ...SCARECROW_O(2) });   // hero scarecrows for the close-ups
-const PEOPLE = [GEN, KING, RIVAL, CMD, ...ROW, SCH, SC2];
+const GUARDS = [0, 1].map((k) => new Flat2D({ ...K2, ...GUARD_O(k) })), OFFS = [0, 1, 2, 3].map((k) => new Flat2D({ ...K2, ...OFFICIAL_O(k) }));
+const PEOPLE = [GEN, KING, RIVAL, CMD, ...ROW, SCH, SC2, ...GUARDS, ...OFFS];
 const hide = (c) => { c.mesh.visible = false; c.mesh.rotation.z = 0; c.mesh.scale.set(1, 1, 1); if (c.shadow) { c.shadow.visible = false; c.shadow.scale.set(1, 1, 1); } };
 const toCamObj = (o, d, camPos) => { const v = V(camPos.x - o.position.x, 0, camPos.z - o.position.z).normalize().multiplyScalar(d); o.position.add(v); };
 const CLOSED = { bigsmile: 'smile', laugh: 'smile', grin: 'smirk1', teeth: 'flat', scream: 'o', talk: 'line', yawn: 'line', psycho: 'smirk1' };
@@ -118,6 +119,8 @@ const B = {
   straw: new Burst({ n: 30, dur: 0.1, life: 0.8, speed: [1, 3], dir: [0, 1, 0], spread: 1.2, g: -6, size: [0.05, 0.12], tex: 'confetti', seed: 9 }),
   straw2: new Burst({ n: 18, dur: 0.06, life: 0.6, speed: [1, 2.5], dir: [0, 0.6, -1], spread: 1.0, g: -6, size: [0.04, 0.1], tex: 'confetti', seed: 10 }),
   spark: new Burst({ n: 18, dur: 0.05, life: 0.35, speed: [2, 5], dir: [0, 1, 0], spread: 1.2, g: -8, size: [0.03, 0.08], tex: 'spark', add: true, seed: 11 }),
+  smokeL: new Burst({ n: 22, dur: 2.0, life: 2.6, speed: [0.15, 0.45], dir: [0, 1, 0], spread: 0.35, g: 0.25, size: [0.25, 0.5], grow: 2.2, tex: 'smoke', opacity: 0.32, seed: 41 }),
+  smokeR: new Burst({ n: 22, dur: 2.0, life: 2.6, speed: [0.15, 0.45], dir: [0, 1, 0], spread: 0.35, g: 0.25, size: [0.25, 0.5], grow: 2.2, tex: 'smoke', opacity: 0.32, seed: 42 }),
   stars: new Burst({ n: 14, dur: 0.05, life: 0.7, speed: [1.2, 2.4], dir: [0, 1, 0], spread: 1.2, g: -3, size: [0.08, 0.16], tex: 'star', add: true, seed: 12 }),
   sweat: new Burst({ n: 10, dur: 0.5, life: 0.5, speed: [1, 2], dir: [0, 1, 0], spread: 1, g: -8, size: [0.05, 0.09], tex: 'bubble', seed: 13 }),
   rings: new Burst({ n: 6, dur: 0.05, life: 0.5, speed: [0, 0.1], dir: [0, 1, 0], spread: 0.1, g: 0, size: [0.4, 0.6], grow: 3, tex: 'bubble', seed: 14 }),
@@ -167,6 +170,10 @@ function setup(t, camPos) {
     GEN.place(S.x + 0.35, S.y + 0.25, S.z - 2.6); const gulp = t > 8.5; act(GEN, { kneel: 0.55, armL: [40, -125], armR: [40, -125], prop: 'fan', propHand: 'R', st: gulp ? -0.28 + 0.04 * bounce(t, 8.5, 20, 5) : 0, sx: gulp ? 1.12 : 1, sweat: gulp ? t * 3 : 0,
       face: gulp ? { eyes: 'tiny', mouth: 'wobble', brow: 1.5, look: [0, -0.4] } : t > 6.98 ? { eyes: 'wide', mouth: 'smallO', brow: 1.0, look: [0, -0.7] } : { eyes: 'lid', lid: 0.3, mouth: 'smirk1', brow: 0.3, look: [0, -0.6] } }, camPos);
     RIVAL.place(S.x - 2.4, S.y + 1.0, S.z - 6.6); act(RIVAL, { armL: [55, -150], armR: [55, -150], rz: t > 8.26 ? -6 : 0, face: t > 8.26 ? { eyes: 'lid', lid: 0.45, lidTilt: -0.4, mouth: 'grin', brow: -0.9, look: [0.8, 0.5] } : { eyes: 'lid', lid: 0.5, mouth: 'smirk1', brow: -0.5, look: [0.8, 0.3] } }, camPos); }
+  // ======== the court (5.34 - 12.04): guards flank the throne, officials line the carpet and react ========
+  if (W(t, 5.34, 12.04)) { const S = PAL; GUARDS.forEach((Gd, k) => { const sx = k ? 1 : -1; Gd.place(S.x + sx * 3.25, S.y + 1.0, S.z - 6.3); act(Gd, { life: 0.25, armR: [12, 4], armL: [30, -40], prop: 'spear', propHand: 'R', propFront: true, face: { eyes: 'lid', lid: 0.45, mouth: 'flat', brow: -0.6, look: [-sx * 0.4, 0] } }, camPos); });
+    OFFS.forEach((O, k) => { const sx = k % 2 ? 1 : -1, z = k < 2 ? -3.2 : -0.6; O.place(S.x + sx * 2.5, S.y + 0.2, S.z + z); const gasp = W(t, 8.32, 9.2);
+      act(O, { life: 0.6, armL: [40, -125], armR: [40, -125], lean: gasp ? -8 : 8, st: gasp ? 0.06 : 0, face: gasp ? { eyes: 'wide', mouth: 'o', brow: 1.3, open: true } : t > 9.16 ? { eyes: 'lid', lid: 0.35, mouth: 'line', brow: 0.6, look: [sx * -0.8, 0] } : { eyes: 'lid', lid: 0.45, mouth: 'smirk1', brow: 0.2, look: [0, -0.5] }, open: gasp }, camPos); }); }
   // ======== 9.16 - 12.04 "His rival hid every feather in the kingdom, JUST TO BE SURE": tiptoes off with a bulging feather sack, then plucks the general's own plume ========
   GEN.o.plume = t >= 11.5 && t < 38.96 ? false : '#f6f2ea';
   if (W(t, 9.16, 12.04)) { const S = PAL; GEN.place(S.x + 1.3, S.y + 0.2, S.z + 1.9); const plucked = t > 11.5;
@@ -237,6 +244,7 @@ function setup(t, camPos) {
     ROCKS.count = n; ROCKS.instanceMatrix.needsUpdate = true; }
 }
 function fx(t) {
+  if (Wd.incense) { const inPal = W(t, 5.34, 12.04); Wd.incense.forEach((B2, k) => { const o = B2.getWorldPosition(V()).add(V(0, 1.15, 0)); (k ? B.smokeR : B.smokeL).update(t, 5.34, o, 2.0, inPal); }); (Wd.shafts || []).forEach((sh, k) => (sh.material.opacity = 0.42 + 0.12 * Math.sin(t * 0.8 + k))); }
   B.feathers.update(t, 9.4, () => RIVAL.toWorld(RIVAL.handL || [0, 0]).add(V(0, 0.2, 0)), 0, W(t, 9.4, 12.04));
   B.straw.update(t, 19.3, () => SCH.pos.clone().add(V(0.4, 1.2, 0)), 0, W(t, 19.3, 20.2)); B.splashS.update(t, 21.0, V(4.6, 0.2, 2.6), 0, W(t, 21.0, 21.56));
   B.splashS.update(t, 14.1, V(1.0, 0.1, -3.2), 0, W(t, 14.05, 14.62));
