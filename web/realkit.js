@@ -27,7 +27,27 @@ export const hemi = new THREE.HemisphereLight(0xcfe4ff, 0xb08060, 0.4); scene.ad
 
 // ---------- PBR material from a Poly Haven texture set ----------
 const TL = new THREE.TextureLoader();
+// PAINT mode: every pbr() surface becomes a hand-PAINTED cartoon material (clean colour + soft painted planks / blocks / rock), no photo textures
+export const PAINT = { on: false };
+const _paintCache = {};
+function paintTex(kind) {
+  if (_paintCache[kind]) return _paintCache[kind];
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, 512, 512);
+  if (kind === 'wood') { for (let i = 0; i < 4; i++) { const y = i * 128; g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.05})`; g.fillRect(0, y, 512, 128); for (let k = 0; k < 7; k++) { g.strokeStyle = `rgba(80,40,10,${0.06 + rnd() * 0.06})`; g.lineWidth = 2 + rnd() * 3; g.beginPath(); const yy = y + 12 + rnd() * 104; g.moveTo(0, yy); g.bezierCurveTo(170, yy + rnd() * 10 - 5, 340, yy + rnd() * 10 - 5, 512, yy); g.stroke(); }
+      g.fillStyle = 'rgba(60,30,10,0.35)'; g.fillRect(0, y, 512, 5); for (let k = 0; k < 2; k++) { const x = rnd() * 512; g.fillRect(x, y, 4, 128); } } }
+  else if (kind === 'block') { for (let r = 0; r < 8; r++) for (let q = 0; q < 5; q++) { const x = q * 112 + (r % 2 ? 56 : 0) - 56, y = r * 64; g.fillStyle = `rgba(0,0,0,${rnd() * 0.08})`; g.fillRect(x + 4, y + 4, 104, 56); g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x + 6, y + 6, 100, 6); g.strokeStyle = 'rgba(40,30,30,0.32)'; g.lineWidth = 5; g.strokeRect(x + 2, y + 2, 108, 60); } }
+  else if (kind === 'rock') { for (let i = 0; i < 70; i++) { const x = rnd() * 512, y = rnd() * 512, rr = 20 + rnd() * 70; const gr = g.createRadialGradient(x, y, 0, x, y, rr); const d = rnd() < 0.5; gr.addColorStop(0, d ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.14)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
+      g.strokeStyle = 'rgba(40,30,25,0.25)'; g.lineWidth = 3; for (let i = 0; i < 14; i++) { g.beginPath(); let x = rnd() * 512, y = rnd() * 512; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += rnd() * 60 - 30; y += rnd() * 50; g.lineTo(x, y); } g.stroke(); } }
+  else { for (let i = 0; i < 90; i++) { const x = rnd() * 512, y = rnd() * 512, rr = 10 + rnd() * 40; g.fillStyle = `rgba(${rnd() < 0.5 ? '0,0,0' : '255,255,255'},${0.04 + rnd() * 0.06})`; g.beginPath(); g.ellipse(x, y, rr, rr * 0.6, rnd() * 3, 0, 7); g.fill(); } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return (_paintCache[kind] = t); }
+const paintKind = (id) => (/wood|plank|board|log|bark/.test(id) ? 'wood' : /wall|brick|stone|sandstone|cobble|tile|marble|castle|block/.test(id) ? 'block' : /rock|cliff|boulder|gravel/.test(id) ? 'rock' : 'soft');
+const PAINT_DEF = { wood: '#a8703e', block: '#b8a48c', rock: '#8c7c6c', soft: '#7aa85a' };
+function painted(id, rep, o) { const kind = paintKind(id), base = paintTex(kind).clone(); base.needsUpdate = true; base.repeat.set(...rep);
+  const col = new THREE.Color(o.tint || PAINT_DEF[kind]); const hsl = {}; col.getHSL(hsl); col.setHSL(hsl.h, Math.min(1, hsl.s * 1.35 + 0.08), Math.min(0.6, Math.max(0.3, hsl.l * 1.05)));
+  return new THREE.MeshStandardMaterial({ map: base, color: col, roughness: 0.88, metalness: 0, side: o.side ?? THREE.FrontSide }); }
 export function pbr(id, rep = [1, 1], o = {}) {
+  if (PAINT.on) return painted(id, rep, o);
   const base = `assets/tex/${id}/`; const ld = (f, srgb) => { const t = TL.load(A(base + f)); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...rep); t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
   const arm = ld('arm.jpg'); return new THREE.MeshStandardMaterial({ map: ld('diff.jpg', true), normalMap: ld('nor.jpg'), normalScale: new THREE.Vector2(o.ns ?? 1, o.ns ?? 1), roughnessMap: arm, metalnessMap: arm, metalness: o.metal ?? 1, roughness: o.rough ?? 1, color: o.tint ? new THREE.Color(o.tint) : 0xffffff, side: o.side ?? THREE.FrontSide });
 }

@@ -2,7 +2,8 @@
 // mouths shut except the two quoted lines (lip-sync), a different light for every place, a camera that always travels.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { R, scene, cam, sun, hemi, V, pbr, std, mesh, sky, ready, Burst, PT, makeComposer, loadModels } from '../../web/realkit.js';
+import { R, scene, cam, sun, hemi, V, pbr, std, mesh, sky, ready, Burst, PT, makeComposer, loadModels, PAINT, models } from '../../web/realkit.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { Cine } from '../../web/cine.js';
 import { Flat2D, FACES } from '../../web/flat2d.js';
 import { POSE } from '../../web/roles.js';
@@ -14,6 +15,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { buildWorld, PAL, FORT_Z, FORT_Y, canvasTex, counterBoard, fogTex } from './world.js';
 import { GENERAL_O, KING_O, RIVAL_O, COMMANDER_O, ARCHER_O, ROWER_O, SCARECROW_O, GUARD_O, OFFICIAL_O } from './cast.js';
 export const DURATION = 48.06;
+PAINT.on = true;   // reference look: hand-painted cartoon surfaces, no photo textures
+const CALM = true;   // reference acting: calm held poses, big moves ONLY where the narration says so
 const W = (t, a, b) => t >= a && t < b;
 const P = (k) => (typeof POSE[k] === 'function' ? POSE[k](Flat2D.T || 0) : POSE[k]);
 const LIP = makeLip(ENERGY); const lip = (t, f) => ({ ...f, mouth: LIP(t), lip: true });
@@ -88,13 +91,13 @@ const focusAt = (t) => FOCUS.find((f) => t < f[0])[1];
 function accent(t) { let k = -1; for (let j = 0; j < WT.length && WT[j] <= t; j++) if (ONS.has(WT[j].toFixed(2))) k = j; if (k < 0) return 0; const u = t - WT[k]; if (u > 0.7) return 0;
   return u < 0.07 ? -0.6 * (u / 0.07) : Math.exp(-(u - 0.07) * 7) * Math.cos((u - 0.07) * 16); }   // -0.6 squash (anticipation) → +1 stretch → springy settle
 const act = (C, pose, camPos) => { const T = Flat2D.T || 0, sd = (C.o.seed || 1) * 1.37, br = Math.sin(T * 2.0 + sd);
-  if (pose.perf && EMO[pose.perf]) pose = withPerf(pose, perfAt(pose.perf, T, sd, pose.perfEvery || 1));
-  const ac = C.o.tag && C.o.tag === focusAt(T) && !pose.calm ? accent(T) : 0;
+  if (!CALM && pose.perf && EMO[pose.perf]) pose = withPerf(pose, perfAt(pose.perf, T, sd, pose.perfEvery || 1));
+  const ac = !CALM && C.o.tag && C.o.tag === focusAt(T) && !pose.calm ? accent(T) : 0;
   const arm = (a, k) => (a ? [a[0] + 2.5 * br + k * 14 * Math.max(0, ac), a[1] + k * 10 * Math.max(0, ac)] : a);
   const life = pose.life ?? 1, hl = headLife(T, sd);
   let face = pose.face; if (ac > 0.3 && face && typeof face === 'object' && face.brow !== undefined && !face.lip) face = { ...face, brow: face.brow + 0.45 * Math.sign(face.brow || 1) * ac };
   C.update({ e: 1, noIdle: true, noAcc: true, st: 0.014 * br, ...pose, st: (pose.st ?? 0.014 * br) + 0.075 * ac, bob: (pose.bob || 0) + 2.5 * br - 6 * Math.min(0, ac), armL: arm(pose.armL, 1), armR: arm(pose.armR, pose.prop ? 0.4 : 1),
-    tilt: (pose.tilt || 0) + hl.tilt * life, headY: (pose.headY || 0) + hl.headY * life, headX: (pose.headX || 0) + hl.headX * life, face: shut(face, pose.open) }, camPos); };
+    tilt: (pose.tilt || 0) + (CALM ? 0 : hl.tilt * life), headY: (pose.headY || 0) + hl.headY * life * (CALM ? (C.o.tag === focusAt(T) ? 0.45 : 0) : 1), headX: (pose.headX || 0) + (CALM ? 0 : hl.headX * life), face: shut(face, pose.open) }, camPos); };
 
 // ---- instanced card crowds (scarecrows in the boats, archers on the wall): a few drawn templates shared by many cards ----
 function cardSet(optsFn, NT, N, shadow = true) { const tpl = Array.from({ length: NT }, (_, k) => new Flat2D({ ...K2, ...optsFn(k) }));
@@ -112,6 +115,7 @@ const setOff = (S) => { S.ims.forEach((im) => (im.count = 0)); if (S.sh) S.sh.co
 let LANT, PALL = [], Wd, SCARE, ARCH, SHADOWS, ARROWS_STUCK, ARROWS_FLY, ROCKS, HERO_ARROWS = [], FISH, FEATHER, GROUNDFOG, CUP3, DRUM3, LID, BALE, REFLECT;
 const NB = 20, LEAD = 4, SLOTS = 60;
 const fleetPos = (i, t) => { const row = Math.floor(i / 10), x = -20 + (i % 10) * 4.4 + (row ? 2.2 : 0);
+  if (t < 5.34) return V(x, 0.35, lerp(-6, -12.5, t / 5.34) - row * 5);                          // the hook: gliding toward the fortress
   if (MOOD(t) === 'day' && t < 38) return Wd.boatHome[i];                                      // moored at the dock (day)
   if (W(t, 14.62, 21.56)) return Wd.boatHome[i];                                                // night at the dock: loading
   if (W(t, 21.56, 24.22)) return V(x, 0.35, lerp(-4, -16, EZ.out((t - 21.56) / 2.66)) - row * 5);           // rowing out into the fog
@@ -120,6 +124,7 @@ const fleetPos = (i, t) => { const row = Math.floor(i / 10), x = -20 + (i % 10) 
 const homeOf = (i) => { const side = i < 10 ? -1 : 1, k = i % 5, row = Math.floor((i % 10) / 5); return V(side * (5.2 + k * 5.8), 0.35, 2.5 + row * 3.6); };
 function build() {
   Wd = buildWorld(); Wd.boatHome = Array.from({ length: NB }, (_, i) => homeOf(i));
+  if (PAINT.on) { const wm = Wd.water.material; wm.color.set(0x2a7d9a); wm.transparent = false; wm.opacity = 1; wm.normalScale.set(0.18, 0.18); wm.clearcoat = 0.25; wm.clearcoatRoughness = 0.3; wm.roughness = 0.22; wm.envMapIntensity = 0.7; }
   SCARE = cardSet(SCARECROW_O, 4, NB * 4, false); ARCH = cardSet(ARCHER_O, 4, 60, false);
   SHADOWS = new THREE.InstancedMesh(SCARE.tpl[0].mesh.geometry, new THREE.MeshBasicMaterial({ map: SCARE.tpl[0].tex, color: 0x05070c, transparent: true, opacity: 0.82, alphaTest: 0.3, depthWrite: false, side: THREE.DoubleSide, fog: false }), 320); SHADOWS.frustumCulled = false; SHADOWS.count = 0; SHADOWS.renderOrder = 4; scene.add(SHADOWS);
   // arrows: shaft + iron head + white fletching, along +z (tip at +z)
@@ -180,13 +185,13 @@ function setup(t, camPos) {
   for (const o of [FISH, GROUNDFOG, CUP3, DRUM3, LID, BALE, ...HERO_ARROWS, Wd.arrowSign]) o.visible = false; Wd.decree.visible = false; Wd.daySign.visible = W(t, 12.04, 19.06);
   const mood = MOOD(t), night = mood === 'night';
   const lantOff = W(t, 30.24, 35.42);   // the orbit + explainer shots pass right by the stern: no flare, no blown-out bale
-  LANT.userData.light.visible = night && !lantOff; LANT.userData.light.intensity = 26 * (1 + 0.08 * Math.sin(t * 9)); LANT.visible = (night || t < 5.34) && !lantOff;
+  LANT.userData.light.visible = night && !lantOff; LANT.userData.light.intensity = (t < 5.34 ? 7 : 26) * (1 + 0.08 * Math.sin(t * 9)); LANT.visible = (night || t < 5.34) && !lantOff;
   const inPal = W(t, 5.34, 12.04); PALL.forEach((Lg) => { Lg.visible = inPal; Lg.intensity = 3; }); if (inPal) { R.toneMappingExposure = 0.78; }
   Wd.fortLights.forEach((Lg) => (Lg.visible = night));
   (Wd.flags || []).forEach((f, i) => { f.rotation.y = 0.25 * Math.sin(t * 3 + i); f.scale.x = 1 + 0.06 * Math.sin(t * 7 + i); }); (Wd.gateTorches || []).forEach((T, i) => { T.userData.flame.scale.set(0.55 + 0.08 * Math.sin(t * 15 + i), 0.85 + 0.12 * Math.sin(t * 12 + i), 1); T.userData.flame.visible = night || mood === 'dawn'; });
   Wd.torches.forEach((T, i) => { T.userData.flame.scale.set(0.55 + 0.08 * Math.sin(t * 17 + i), 0.85 + 0.12 * Math.sin(t * 13 + i * 2), 1); T.userData.flame.visible = night || mood === 'dawn'; });
   Wd.fortLights.forEach((L, i) => (L.intensity = night ? 60 * (1 + 0.15 * Math.sin(t * 11 + i)) : 0));
-  Wd.fogLayers.forEach((m, i) => { const roll = W(t, 14.62, 17.4) ? sstep(14.62 + i * 0.05, 16.8 + i * 0.05, t) : 1; m.material.opacity = night ? 0.022 * roll : mood === 'dawn' ? 0.01 : 0; m.position.x = Math.sin(t * 0.1 + m.userData.ph) * 6; m.lookAt(camPos.x, m.position.y, camPos.z); });
+  Wd.fogLayers.forEach((m, i) => { const roll = W(t, 14.62, 17.4) ? sstep(14.62 + i * 0.05, 16.8 + i * 0.05, t) : 1; m.material.opacity = night && t >= 14.62 ? 0.022 * roll : mood === 'dawn' ? 0.01 : 0; m.position.x = Math.sin(t * 0.1 + m.userData.ph) * 6; m.lookAt(camPos.x, m.position.y, camPos.z); });
   // boats: position by the story's clock, bob on the water; the turn-around at 31.8 - 32.5
   const turn = sstep(31.82, 32.46, t), tilt = W(t, 30.24, 32.46) ? -0.26 * sstep(30.5, 31.1, t) * (1 - turn) : W(t, 32.46, 33.5) ? 0.12 * Math.exp(-(t - 32.46) * 3) * Math.cos((t - 32.46) * 9) : 0;
   Wd.boats.forEach((b, i) => { const p = fleetPos(i, t); b.position.set(p.x, p.y + Math.sin(t * 1.6 + i) * 0.05, p.z); const turned = t >= 32.46 && t < 38.96 ? 1 : W(t, 31.82, 32.46) ? turn : 0; b.rotation.set(tilt + Math.sin(t * 1.3 + i * 2) * 0.025, Math.PI * (W(t, 31.82, 38.96) ? clamp((t - 31.82 - (i % 5) * 0.03) / 0.64, 0, 1) : turned) , Math.sin(t * 1.1 + i) * 0.02); });
@@ -205,31 +210,32 @@ function setup(t, camPos) {
 
   // ======== 0 - 2.48 HOOK: twenty boats of grinning scarecrows glide through the fog toward the fortress ========
   // ======== 3.98 - 5.34 "and he WANTED them to get shot": the general at the bow, fan up, delighted; an arrow thunks in beside him — thumbs up ========
-  if (t < 5.34) { onLead(GEN, 2.05, 0.1); const hit = t > 4.66; act(GEN, { perf: t < 4.55 ? 'smug' : null, ...keys(t, [[0, { armR: [100, -20], armL: [40, -125] }], [4.3, { armR: [130, -10], armL: [40, -125], tilt: -6 }, 0.15], [4.7, { armR: [95, -120], armL: [70, -95], st: 0.08, rz: -6 }, 0.12, 'back']]), prop: 'fan', propHand: 'R', propFront: true,
-      st: hit ? 0.06 * bounce(t, 4.7, 18, 4) : 0, face: hit ? { eyes: 'happy', mouth: 'bigsmile', brow: 0.9 } : { eyes: 'lid', lid: 0.35, mouth: 'smirk1', brow: 0.5, look: [-0.7, -0.2] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
+  if (t < 5.34) { onLead(GEN, 2.05, 0.1); const hit = t > 4.84; act(GEN, { ...keys(t, [[0, { armR: [100, -20], armL: [40, -125] }], [4.86, { armR: [100, -20], armL: [70, -95] }, 0.14, 'back']]), prop: 'fan', propHand: 'R', propFront: true,
+      st: hit ? 0.03 * bounce(t, 4.84, 16, 5) : 0, face: hit ? { eyes: 'happy', mouth: 'smile', brow: 0.6 } : t > 4.6 ? { eyes: 'lid', lid: 0.3, mouth: 'smirk1', brow: 0.5, look: [0.9, 0] } : { eyes: 'lid', lid: 0.35, mouth: 'smirk1', brow: 0.4, look: [-0.5, -0.1] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
+    { const A0 = HERO_ARROWS[0], tg = lead(0.2, 1.0, -0.1)(), src = tg.clone().add(V(-3.0, 1.5, -3.6)), dir = tg.clone().sub(src).normalize(), u = clamp((t - 4.6) / 0.18, 0, 1); A0.visible = t > 4.6; A0.scale.setScalar(1.3); A0.position.copy(src.lerp(tg, u)).addScaledVector(dir, -0.28); A0.lookAt(A0.position.clone().add(dir)); }
     onLead(ROW[0], -1.4, 0.55); act(ROW[0], { ...P('row'), prop: 'paddle', propHand: 'R', face: { eyes: 'lid', lid: 0.4, mouth: 'line', brow: 0.8, look: [-0.8, 0] } }, camPos); if (ROW[0].shadow) ROW[0].shadow.visible = false; }
   // ======== 5.34 - 8.26 THE PALACE: "three days to make a hundred thousand arrows" — the king slams the decree open ========
   // ======== 8.26 - 9.16 "or lose his HEAD": the king slices a finger across his throat; the general's head sinks into his collar ========
   if (W(t, 5.34, 9.16)) { const S = PAL; KING.place(S.x, S.y + 1.42, S.z - 8.15);
     act(KING, { sit: 1, perf: 'boss', perfKeep: W(t, 6.75, 7.75) || t > 8.12 ? 'R' : null, ...keys(t, [[5.34, { armR: [40, -125], armL: [40, -125], lean: -4 }], [6.98, { armR: [150, 20], armL: [40, -125], st: 0.12, lean: 6 }, 0.12, 'back'], [7.62, { armR: [100, -20], armL: [40, -125], st: 0 }, 0.18], [8.26, { armR: [118, -150], armL: [40, -125], lean: 10, st: -0.05 }, 0.08], [8.5, { armR: [118, -112], armL: [40, -125], lean: 14 }, 0.16]]),
-      face: faceK(t, [[5.34, { eyes: 'lid', lid: 0.4, mouth: 'smirk1', brow: -0.6, look: [0.5, 0.4] }], [6.98, { eyes: 'stare', mouth: 'grin', brow: -0.9, look: [0.6, 0.5] }], [8.26, { eyes: 'lid', lid: 0.45, lidTilt: -0.45, mouth: 'psycho', brow: -1.2, look: [0.6, 0.6] }]]) }, camPos); if (KING.shadow) KING.shadow.visible = false;
-    Wd.decree.visible = t > 6.7; { const u = EZ.back(clamp((t - 6.85) / 0.3, 0, 1)); Wd.decree.position.set(1.7, 3.0, -7.3); Wd.decree.scale.set(1, Math.max(0.02, u), 1); Wd.decree.rotation.set(0, -0.3, 0); }
-    GEN.place(S.x + 0.35, S.y + 0.25, S.z - 2.6); const gulp = t > 8.5; act(GEN, { perf: t < 8.26 ? 'listen' : null, perfEvery: 2, kneel: 0.55, armL: [40, -125], armR: [40, -125], prop: 'fan', propHand: 'R', st: gulp ? -0.28 + 0.04 * bounce(t, 8.5, 20, 5) : 0, sx: gulp ? 1.12 : 1, sweat: gulp ? t * 3 : 0,
+      face: faceK(t, [[5.34, { eyes: 'lid', lid: 0.4, mouth: 'smirk1', brow: -0.6, look: [0.5, 0.4] }], [6.98, { eyes: 'lid', lid: 0.3, mouth: 'flat', brow: -1.0, look: [0.6, 0.5] }], [8.26, { eyes: 'lid', lid: 0.45, lidTilt: -0.45, mouth: 'flat', brow: -1.3, look: [0.6, 0.6] }]]) }, camPos); if (KING.shadow) KING.shadow.visible = false;
+    Wd.decree.visible = t > 6.7; { const u = EZ.back(clamp((t - 6.85) / 0.3, 0, 1)); Wd.decree.position.set(1.6, 2.85, -7.2); Wd.decree.scale.set(0.85, 0.85 * Math.max(0.02, u), 1); Wd.decree.rotation.set(0, -0.3, 0); }
+    GEN.place(S.x + 0.35, S.y + 0.25, S.z - 2.6); const gulp = t > 8.62; act(GEN, { perf: t < 8.26 ? 'listen' : null, perfEvery: 2, kneel: 0.55, armL: [40, -125], armR: [40, -125], prop: 'fan', propHand: 'R', st: gulp ? -0.2 + 0.03 * bounce(t, 8.62, 18, 5) : 0, sx: gulp ? 1.08 : 1, sweat: gulp ? t * 3 : 0,
       face: gulp ? { eyes: 'tiny', mouth: 'wobble', brow: 1.5, look: [0, -0.4] } : t > 6.98 ? { eyes: 'wide', mouth: 'smallO', brow: 1.0, look: [0, -0.7] } : { eyes: 'lid', lid: 0.3, mouth: 'smirk1', brow: 0.3, look: [0, -0.6] } }, camPos);
-    RIVAL.place(S.x - 2.4, S.y + 1.0, S.z - 6.6); act(RIVAL, { perf: 'sneaky', perfEvery: 2, armL: [55, -150], armR: [55, -150], rz: t > 8.26 ? -6 : 0, face: t > 8.26 ? { eyes: 'lid', lid: 0.45, lidTilt: -0.4, mouth: 'grin', brow: -0.9, look: [0.8, 0.5] } : { eyes: 'lid', lid: 0.5, mouth: 'smirk1', brow: -0.5, look: [0.8, 0.3] } }, camPos); }
+    RIVAL.place(S.x - 2.4, S.y + 1.0, S.z - 6.6); act(RIVAL, { perf: 'sneaky', perfEvery: 2, armL: [55, -150], armR: [55, -150], rz: 0, face: t > 8.26 ? { eyes: 'lid', lid: 0.45, lidTilt: -0.4, mouth: 'smirk1', brow: -0.9, look: [0.8, 0.5] } : { eyes: 'lid', lid: 0.5, mouth: 'smirk1', brow: -0.5, look: [0.8, 0.3] } }, camPos); }
   // ======== the court (5.34 - 12.04): guards flank the throne, officials line the carpet and react ========
   if (W(t, 5.34, 12.04)) { const S = PAL; GUARDS.forEach((Gd, k) => { const sx = k ? 1 : -1; Gd.place(S.x + sx * 3.25, S.y + 1.0, S.z - 6.3); act(Gd, { life: 0.25, armR: [12, 4], armL: [30, -40], prop: 'spear', propHand: 'R', propFront: true, face: { eyes: 'lid', lid: 0.45, mouth: 'flat', brow: -0.6, look: [-sx * 0.4, 0] } }, camPos); });
-    OFFS.forEach((O, k) => { const sx = k % 2 ? 1 : -1, z = [-3.4, -3.4, -1.2, -1.2, 1.0, 1.0][k]; O.place(S.x + sx * (2.55 + (k >> 1) * 0.12), S.y + 0.2, S.z + z); const gasp = W(t, 8.32, 9.2);
-      act(O, { life: 0.6, perf: gasp ? null : 'listen', perfEvery: 3, armL: [70, -100], armR: [70, -100], prop: 'tablet', propHand: 'R', propFront: true, lean: gasp ? -8 : 8, st: gasp ? 0.06 : 0, face: gasp ? { eyes: 'wide', mouth: 'o', brow: 1.3, open: true } : t > 9.16 ? { eyes: 'lid', lid: 0.35, mouth: 'line', brow: 0.6, look: [sx * -0.8, 0] } : { eyes: 'lid', lid: 0.45, mouth: 'smirk1', brow: 0.2, look: [0, -0.5] }, open: gasp }, camPos); }); }
+    OFFS.forEach((O, k) => { const sx = k % 2 ? 1 : -1, z = [-3.4, -3.4, -1.2, -1.2, 1.0, 1.0][k]; O.place(S.x + sx * (2.55 + (k >> 1) * 0.12), S.y + 0.2, S.z + z); const gasp = W(t, 8.8, 9.4);
+      act(O, { life: 0.6, perf: gasp ? null : 'listen', perfEvery: 3, armL: [70, -100], armR: [70, -100], prop: 'tablet', propHand: 'R', propFront: true, lean: 0, st: gasp ? 0.04 : 0, face: gasp ? { eyes: 'wide', mouth: 'o', brow: 1.3, open: true } : t > 9.16 ? { eyes: 'lid', lid: 0.35, mouth: 'line', brow: 0.6, look: [sx * -0.8, 0] } : { eyes: 'lid', lid: 0.45, mouth: 'smirk1', brow: 0.2, look: [0, -0.5] }, open: gasp }, camPos); }); }
   // ======== 9.16 - 12.04 "His rival hid every feather in the kingdom, JUST TO BE SURE": tiptoes off with a bulging feather sack, then plucks the general's own plume ========
   GEN.o.plume = t >= 11.5 && t < 38.96 ? false : '#f6f2ea';
   if (W(t, 9.16, 12.04)) { const S = PAL; GEN.place(S.x + 1.3, S.y + 0.2, S.z + 1.9); const plucked = t > 11.5;
     act(GEN, { perf: plucked ? 'confused' : 'smug', perfEvery: 2, armL: [40, -125], armR: [100, -20], prop: 'fan', propHand: 'R', face: plucked ? { eyes: 'wide', mouth: 'line', brow: 1.2, look: [0, -0.9] } : { eyes: 'lid', lid: 0.35, mouth: 'smirk1', brow: 0.4, look: [0.7, 0] }, st: plucked ? 0.05 * bounce(t, 11.5, 14, 4) : 0 }, camPos);
     const walk = clamp((t - 9.16) / 2.1, 0, 1), rx = lerp(-5.5, 0.55, walk), ph = t * 9; RIVAL.place(S.x + rx, S.y + 0.2, S.z + 1.2);
-    act(RIVAL, { perf: t < 11.26 ? 'sneaky' : t > 11.9 ? 'smug' : null, perfKeep: 'R', ...(t < 11.26 ? { legL: [-55 + 45 * Math.sin(ph), -95 + 40 * Math.sin(ph)], legR: [-55 - 45 * Math.sin(ph), -95 - 40 * Math.sin(ph)], armL: [60, -60], armR: [150, 30], st: 0.14 + 0.05 * Math.abs(Math.sin(ph)), rz: 10 } : { armL: [60, -60], armR: [160, 20], st: 0.22, rz: -8 }),
+    act(RIVAL, { perf: t < 11.26 ? 'sneaky' : t > 11.9 ? 'smug' : null, perfKeep: 'R', ...(t < 11.26 ? { legL: [-55 + 45 * Math.sin(ph), -95 + 40 * Math.sin(ph)], legR: [-55 - 45 * Math.sin(ph), -95 - 40 * Math.sin(ph)], armL: [60, -60], armR: [150, 30], st: 0.1 + 0.04 * Math.abs(Math.sin(ph)), rz: 0 } : { armL: [60, -60], armR: [160, 20], st: 0.12, rz: 0 }),
       prop: 'featherSack', propHand: 'L', propFront: true, face: t < 11.26 ? { eyes: 'lid', lid: 0.5, lidTilt: -0.35, mouth: 'grin', brow: -1.0, look: [0.8, 0] } : { eyes: 'lid', lidL: 0.05, lidR: 0.9, mouth: 'grin', brow: 0.8 } }, camPos); }
   // ======== 12.04 - 14.62 "So for two days, he did NOTHING. He went FISHING.": lazing on the dock, hat over his eyes; DAYS LEFT flips 3-2-1; the rival boils ========
-  if (W(t, 12.04, 14.62)) { GEN.place(0.4, 1.125, -1.1); act(GEN, { sit: 1, armR: [125, -20], armL: [30, -150], prop: 'rod', propHand: 'R', lean: -18, rz: -8, hatOff: -26, face: { eyes: 'closed', mouth: 'smile', brow: 0.4 }, mark: (t * 1.3) % 1 < 0.5 ? 'z' : 'Z' }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
+  if (W(t, 12.04, 14.62)) { GEN.place(0.4, 1.125, -1.1); act(GEN, { sit: 1, armR: [125, -20], armL: [30, -150], prop: 'rod', propHand: 'R', lean: -8, rz: 0, hatOff: -26, face: { eyes: 'closed', mouth: 'smile', brow: 0.4 }, mark: (t * 1.3) % 1 < 0.5 ? 'z' : 'Z' }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
     Wd.daySign.position.set(1.25, 2.25, -2.3); Wd.daySign.rotation.set(0, -0.2, 0); Wd.daySign.userData.set(t < 12.6 ? '3' : t < 13.3 ? '2' : '1'); Wd.daySign.scale.y = 1 - 0.25 * Math.max(bounce(t, 12.6, 25, 6), bounce(t, 13.3, 25, 6), 0);
     RIVAL.place(-0.75, 1.125, -0.7); act(RIVAL, { perf: 'angry', armL: [40, -150], armR: [40, -150], st: -0.04, steam: 1, tint: ['#e8402a', 0.25], face: { eyes: 'lid', lid: 0.3, lidTilt: -0.5, mouth: 'teeth', brow: -1.4, look: [0.8, 0.5] } }, camPos);
     if (t > 13.9) { FISH.visible = true; const u = clamp((t - 14.0) / 0.55, 0, 1); FISH.position.set(0.9 + u * 0.4, 1.4 + Math.sin(u * Math.PI) * 1.4, -3.2 + u * 1.2); FISH.material.rotation = -u * 3; } }
@@ -334,6 +340,23 @@ function camera() {
   pov(45.08, 48.2, (t) => L(V(12, 3.5, FORT_Z + 18), V(5.8, FORT_Y + 2.1, FORT_Z + 2.6), 45.08, 46.9, 'out')(t).add(V(-0.6, 0.1, -2.2).multiplyScalar(Math.max(0, t - 46.9) ** 1.3)), (t) => V(3.5, FORT_Y + 1.2, FORT_Z - 2).lerp(CMD.headWorld().add(V(0, -0.2, 0)), sstep(45.5, 46.9, t)), { fov: 44, zoomK: [[47.15, 1.3, 0.06]] });   // throwing rocks — BONK
 }
 
+
+// =================== REFERENCE-STYLE CAMERA (test 0-15 s): one clean shot per line, slow push, telephoto + DOF, soft dissolves ===================
+const CINE2 = new Cine({ blend: 0.6 });
+const sh2 = (t0, t1, from, at, o = {}) => CINE2.shot(t0, t1, { rig: 'pov', cut: true, ease: 'inOut', shake: 0, from, at, fov: 34, push: 1.05, drift: [0.006, -0.004], ...o });
+function camera2() { const S = PAL;
+  sh2(0, 2.1, (t) => V(-17.5, 1.5, -21).lerp(V(-15.5, 1.4, -19.5), sstep(0, 2.1, t)), (t) => fleetPos(LEAD, t).clone().add(V(-2.5, 0.9, 0)), { fov: 32, ap: 0.008 });   // the fleet glides past, low on the water
+  sh2(2.1, 3.95, (t) => fleetPos(LEAD, t).clone().add(V(-0.8, 1.15, 5.2)), () => V(0, 7.5, FORT_Z + 2), { fov: 34, push: 1.06, ap: 0.010 });   // …toward the enemy fortress (boats soft in front)
+  sh2(3.95, 5.34, () => lead(3.9, 1.55, 2.3)(), head(GEN, -0.35), { fov: 34, push: 1.06, ap: 0.014 });   // the general at the bow: he WANTED them shot
+  sh2(5.34, 6.95, () => V(S.x, S.y + 1.55, S.z + 8.5), () => V(S.x, S.y + 2.0, S.z - 6.5), { fov: 34, push: 1.07, ap: 0.006 });   // the throne hall, straight down the carpet
+  sh2(6.95, 8.2, () => V(S.x + 0.75, S.y + 2.3, S.z - 2.4), () => V(S.x + 0.75, S.y + 2.45, S.z - 7.9), { fov: 52, push: 1.05, ap: 0.008 });   // the king + the decree
+  sh2(8.2, 9.1, () => head(GEN, -0.12)().add(V(0.15, 0.05, 1.9)), head(GEN, -0.12), { fov: 30, push: 1.08, ap: 0.016 });   // or lose his head: the gulp
+  sh2(9.1, 11.2, (t) => V(S.x + lerp(-5.5, 0.55, clamp((t - 9.16) / 2.1, 0, 1)) + 0.4, S.y + 1.5, S.z + 6.8), (t) => V(S.x + lerp(-5.5, 0.55, clamp((t - 9.16) / 2.1, 0, 1)), S.y + 1.35, S.z + 1.2), { fov: 36, push: 1.0, ap: 0.012 });   // the rival tiptoes with the feather sack
+  sh2(11.2, 12.04, () => V(S.x + 0.95, S.y + 1.75, S.z + 5.6), () => V(S.x + 0.95, S.y + 1.65, S.z + 1.5), { fov: 34, push: 1.06, ap: 0.012 });   // …and plucks the general's own feather
+  sh2(12.04, 13.75, (t) => V(3.4, 1.7, 3.6).lerp(V(2.7, 1.7, 2.8), sstep(12.04, 13.75, t)), () => V(0.0, 1.55, -0.9), { fov: 36, push: 1.0, ap: 0.012 });   // two days of nothing on the dock
+  sh2(13.75, 14.7, () => head(GEN, -0.3)().add(V(1.7, -0.1, 2.5)), head(GEN, -0.45), { fov: 34, push: 1.05, ap: 0.014 }); }   // fishing
+const shotCam2 = dynamicCam(CINE2); let LAST = null;
+const camOf2 = (i, t) => { const c = shotCam2(i, t); LAST = { c, i }; return c; };
 // =================== DYNAMIC CAMERA RAIL ===================
 const shotCam = dynamicCam(CINE);
 const WHIP = [5.34, 12.04, 14.62, 38.96];   // whip-pans ONLY where the place or the time of day jumps (into / out of the palace, night falls, sunrise)
@@ -367,25 +390,57 @@ const camOf = (i, t) => { const c = camAt(t); return { pos: c.pos.toArray(), loo
 const RAIL = { shots: [{ t0: 0 }] };   // one continuous camera: the renderer never crossfades
 
 // =================== RENDER (a different light for every place) ===================
+// =================== DEPTH OF FIELD (reference look: the subject sharp, the world behind it softly blurred) ===================
+// a depth pre-pass that respects the cut-out cards (alpha-tested), then a gather blur whose taps ignore in-focus pixels (no halos round the characters)
+const DOF_RT = new THREE.WebGLRenderTarget(R.domElement.width, R.domElement.height);
+const DEPTH_DEF = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }), DEPTH_MATS = new WeakMap();
+const depthMatFor = (mat) => { if (!mat || Array.isArray(mat) || !(mat.map && mat.alphaTest > 0)) return DEPTH_DEF; let d = DEPTH_MATS.get(mat); if (!d) { d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: mat.map, alphaTest: mat.alphaTest, side: THREE.DoubleSide }); DEPTH_MATS.set(mat, d); } return d; };
+class DOFPass extends Pass {
+  constructor() { super(); this.needsSwap = true;
+    this.u = { tDiffuse: { value: null }, tDepth: { value: DOF_RT.texture }, uNear: { value: 0.1 }, uFar: { value: 1000 }, uFocus: { value: 5 }, uAp: { value: 0.012 }, uMax: { value: 0.016 }, uAspect: { value: R.domElement.width / R.domElement.height } };
+    this.fsQuad = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms: this.u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `#include <packing>
+        uniform sampler2D tDiffuse; uniform sampler2D tDepth; uniform float uNear; uniform float uFar; uniform float uFocus; uniform float uAp; uniform float uMax; uniform float uAspect; varying vec2 vUv;
+        float vz(vec2 uv){ float d = unpackRGBAToDepth(texture2D(tDepth, uv)); return -perspectiveDepthToViewZ(d, uNear, uFar); }
+        float coc(float z){ return clamp(uAp * abs(z - uFocus) / max(z, 0.05), 0.0, uMax); }
+        void main(){ vec4 base = texture2D(tDiffuse, vUv); float c0 = coc(vz(vUv)); if (c0 < 0.0009) { gl_FragColor = base; return; }
+          vec3 acc = base.rgb; float ws = 1.0;
+          for (int i = 0; i < 36; i++) { float fi = float(i); float r = sqrt((fi + 0.5) / 36.0) * c0; float a = fi * 2.39996323; vec2 uv = clamp(vUv + vec2(cos(a) * r / uAspect, sin(a) * r), 0.001, 0.999);
+            float w = smoothstep(r * 0.55, r, coc(vz(uv)) + 0.0004); acc += texture2D(tDiffuse, uv).rgb * w; ws += w; }
+          gl_FragColor = vec4(acc / ws, base.a); }` })); }
+  render(renderer, writeBuffer, readBuffer) {
+    const hid = [], swp = [];
+    scene.traverse((o) => { if (!o.visible || !(o.isMesh || o.isSprite || o.isPoints || o.isLine)) return; const m = o.material;
+      const skip = o.isSprite || o.isPoints || o.isLine || !m || (!Array.isArray(m) && (m.depthWrite === false || (m.transparent && m.opacity < 0.6 && !(m.alphaTest > 0))));
+      if (skip) { o.visible = false; hid.push(o); } else { swp.push([o, m]); o.material = depthMatFor(m); } });
+    const bg = scene.background, fog = scene.fog, cc = new THREE.Color(), ca = renderer.getClearAlpha(); renderer.getClearColor(cc); scene.background = null; scene.fog = null;
+    renderer.setRenderTarget(DOF_RT); renderer.setClearColor(0xffffff, 1); renderer.clear(); renderer.render(scene, cam);
+    for (const o of hid) o.visible = true; for (const [o, m] of swp) o.material = m; scene.background = bg; scene.fog = fog; renderer.setClearColor(cc, ca);
+    this.u.tDiffuse.value = readBuffer.texture; this.u.uNear.value = cam.near; this.u.uFar.value = cam.far;
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer); this.fsQuad.render(renderer); }
+}
 const composer = makeComposer({ sat: 1.32, con: 1.12, bloom: 0.16 });
+const DOF = new DOFPass(); composer.insertPass(DOF, 1);
 const BLUR = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uDir: { value: 0 }, uZoom: { value: 0 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: 'uniform sampler2D tDiffuse; uniform float uDir; uniform float uZoom; varying vec2 vUv; void main(){ vec4 c = vec4(0.0); for (int i = 0; i < 16; i++) { float f = float(i) / 15.0 - 0.5; vec2 uv = vUv + vec2(uDir * f, 0.0); uv = 0.5 + (uv - 0.5) * (1.0 - uZoom * (f + 0.5)); c += texture2D(tDiffuse, clamp(uv, 0.001, 0.999)); } gl_FragColor = c / 16.0; }' });
 composer.addPass(BLUR);
 const SKY = makeSky();
-const fogNight = new THREE.FogExp2(0x142232, 0.028), fogDawn = new THREE.FogExp2(0xe8cc98, 0.008);
+const fogClear = new THREE.FogExp2(0x1c3050, 0.0075), fogNight = new THREE.FogExp2(0x142232, 0.028), fogDawn = new THREE.FogExp2(0xe8cc98, 0.008);
 const look = (t, cpos) => { const m = MOOD(t), night = m === 'night', dawn = m === 'dawn';
   SKY.update(cpos, night, composer.grade, dawn ? { top: 0x6a9ad8, bot: 0xf6c878, cloud: 0xfff0c8 } : null);
   const tg = sun.target.position; const d = V(cpos.x - tg.x, 0, cpos.z - tg.z).normalize().applyAxisAngle(V(0, 1, 0), 0.8); sun.position.copy(tg).addScaledVector(d, 45).add(V(0, dawn ? 14 : 55, 0));
-  if (night) { scene.fog = fogNight; R.toneMappingExposure = 1.05; composer.grade.uniforms.uTint.value.set(0.92, 0.97, 1.03); }
+  if (night) { scene.fog = t < 5.34 ? fogClear : fogNight; R.toneMappingExposure = t < 5.34 ? 1.25 : 1.05; composer.grade.uniforms.uTint.value.set(0.92, 0.97, 1.03); }
+  if (LAST) { const sh = CINE2.shots[LAST.i] || {}; DOF.u.uFocus.value = V(...LAST.c.pos).distanceTo(V(...LAST.c.look)); DOF.u.uAp.value = sh.ap ?? 0.012; DOF.enabled = DOF.u.uAp.value > 0; }
   if (dawn) { scene.fog = fogDawn; sun.color.set(0xffc898); sun.intensity = 2.2; hemi.color.set(0xffe0c8); composer.grade.uniforms.uTint.value.set(1.05, 0.99, 0.92); }
   if (m === 'day' && t < 15) { composer.grade.uniforms.uTint.value.set(1.02, 1.0, 0.97); if (W(t, 5.34, 12.04)) R.toneMappingExposure = 0.78; }
   composer.grade.uniforms.uSat.value = W(t, 5.34, 12.04) ? 1.12 : dawn ? 1.12 : 1.25;
   BLUR.uniforms.uDir.value = 0.14 * FXS.blur; BLUR.uniforms.uZoom.value = 0.07 * FXS.zoom; BLUR.enabled = FXS.blur > 0.02 || FXS.zoom > 0.02; };
-makeRenderer({ CINE: RAIL, camOf, setup, fx, look, composer, DURATION, minY: 0.3, impacts: [4.7, 6.98, 8.5, 19.5, 21.0, 22.86, 26.14, 29.0, 29.3, 29.76, 32.46, 33.8, 34.66, 44.48, 47.15] });
+makeRenderer({ CINE: CINE2, camOf: camOf2, setup, fx, look, composer, DURATION: 14.6, minY: 0.3, dis: 0.3, dissolveZoom: 0, impacts: [] });
 window.__d = () => ({ GEN, KING, RIVAL, CMD, cam, scene, CINE, Wd });
-window.__camAt = (f) => ({ ...camOf(0, f / 30), shot: 0 });
+window.__camAt = (f) => { const t = f / 30; let i = 0; while (i < CINE2.shots.length - 1 && t >= CINE2.shots[i + 1].t0) i++; return { ...camOf2(i, t), shot: i }; };
 (async () => {
   await loadModels(['boulder_01', 'rock_moss_set_01', 'wooden_crate_01']);
+  if (PAINT.on) { const PM = { boulder_01: pbr('rock_face', [1, 1], { tint: '#8a7c6c' }), rock_moss_set_01: pbr('rock_face', [1, 1], { tint: '#7c7a62' }), wooden_crate_01: pbr('wood_crate', [1, 1], { tint: '#a8743e' }) }; for (const id in PM) models[id]?.traverse((m) => { if (m.isMesh) m.material = PM[id]; }); }
   await sky('kloofendal_48d_partly_cloudy_puresky', { env: 0.85 });
-  build(); camera(); await ready(); window.ready = true;
+  build(); camera(); camera2(); await ready(); window.ready = true;
 })();

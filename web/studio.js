@@ -73,8 +73,8 @@ export function dynamicCam(CINE) {
     return { pos: pos.toArray(), look: look.toArray(), fov, roll: (c.roll * Math.PI) / 180 }; };
 }
 
-export function makeRenderer({ CINE, camOf, setup, fx, look, composer, DURATION, FPS = 30, impacts = [], flash = () => 0, minY = 0.3 }) {
-  const OUT = document.createElement('canvas'); OUT.width = R.domElement.width; OUT.height = R.domElement.height; const OG = OUT.getContext('2d'); window.__R = { domElement: OUT }; const DIS = 0.16;
+export function makeRenderer({ CINE, camOf, setup, fx, look, composer, DURATION, FPS = 30, impacts = [], flash = () => 0, minY = 0.3, dis = 0.16, dissolveZoom = 0.04 }) {
+  const OUT = document.createElement('canvas'); OUT.width = R.domElement.width; OUT.height = R.domElement.height; const OG = OUT.getContext('2d'); window.__R = { domElement: OUT }; const DIS = dis;
   const renderWith = (t, c) => { for (const h of impacts) { const d = t - h; if (d > 0 && d < 0.4) { const a = 0.06 * Math.exp(-d * 10); c.pos[0] += a * Math.sin(d * 70); c.pos[1] += a * Math.cos(d * 55); } } if (c.pos[1] < minY) c.pos[1] = minY; setCam(c); setup(t, cam.position.clone()); look(t, cam.position); fx(t); composer.render(); };
   window.renderFrame = function (f) {
     const t = f / FPS; const shots = CINE.shots; let i = 0; while (i < shots.length - 1 && t >= shots[i + 1].t0) i++;
@@ -84,8 +84,8 @@ export function makeRenderer({ CINE, camOf, setup, fx, look, composer, DURATION,
     setup(t, V(...camOf(i, t).pos)); const W = OUT.width, H = OUT.height;
     if (nb < 0) { renderWith(t, camOf(i, t)); OG.globalAlpha = 1; OG.drawImage(R.domElement, 0, 0); return 'ok'; }
     const u = Math.min(1, Math.max(0, (t - (shots[nb].t0 - DIS / 2)) / DIS)), e = u * u * (3 - 2 * u);
-    renderWith(t, camOf(nb - 1, t)); const sa = 1 + 0.04 * e; OG.globalAlpha = 1; OG.drawImage(R.domElement, W * (1 - sa) / 2, H * (1 - sa) / 2, W * sa, H * sa);
-    renderWith(t, camOf(nb, t)); const sb = 1.04 - 0.04 * e; OG.globalAlpha = e; OG.drawImage(R.domElement, W * (1 - sb) / 2, H * (1 - sb) / 2, W * sb, H * sb); OG.globalAlpha = 1;
+    renderWith(t, camOf(nb - 1, t)); const sa = 1 + dissolveZoom * e; OG.globalAlpha = 1; OG.drawImage(R.domElement, W * (1 - sa) / 2, H * (1 - sa) / 2, W * sa, H * sa);
+    renderWith(t, camOf(nb, t)); const sb = 1 + dissolveZoom - dissolveZoom * e; OG.globalAlpha = e; OG.drawImage(R.domElement, W * (1 - sb) / 2, H * (1 - sb) / 2, W * sb, H * sb); OG.globalAlpha = 1;
     return 'ok'; };
 }
 
