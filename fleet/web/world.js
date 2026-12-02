@@ -77,7 +77,7 @@ export function buildWorld() {
       const roof = mesh(new THREE.ConeGeometry(4.2, 4, 4), std(0x24443a, { r: 0.6 }), x, 20.5, FORT_Z - 2.5); roof.rotation.y = Math.PI / 4; scene.add(roof); W.towers.push(T);
       const bn = mesh(new THREE.PlaneGeometry(1.8, 4.2), std(0x8a1a0a, { side: THREE.DoubleSide }), x, 13, FORT_Z + 0.02, false); scene.add(bn);
       for (const [dx, wy] of [[-1.7, 14.6], [1.7, 14.6], [-1.7, 10.4], [1.7, 10.4]]) { const wnd = mesh(new THREE.PlaneGeometry(0.55, 0.95), std(0xffb04a, { e: 0xff9a3a, ei: 2.2 }), x + dx, wy, FORT_Z + 0.03, false); scene.add(wnd); const arch = mesh(new THREE.CircleGeometry(0.275, 16, 0, Math.PI), std(0xffb04a, { e: 0xff9a3a, ei: 2.2 }), x + dx, wy + 0.475, FORT_Z + 0.03, false); scene.add(arch); } }
-    scene.add(mesh(new THREE.BoxGeometry(6, 5, 0.6), dark, 0, 9.5, FORT_Z + 0.2));
+    scene.add(mesh(new THREE.BoxGeometry(6, 5, 0.6), pbr('wood_planks_dirt', [2, 1.6], { tint: '#4a3020' }), 0, 9.5, FORT_Z + 0.2));
     { const red = std(0x8a1a0a, { side: THREE.DoubleSide }), gold = std(0xf2c63a, { m: 0.6, r: 0.4 }), wood = pbr('wood_planks_dirt', [0.5, 1], { tint: '#5a3a22' }), iron = std(0x2a2a30, { m: 0.8, r: 0.4 });
       for (const x of [-33, -11, 11, 33]) { const bn = mesh(new THREE.PlaneGeometry(1.4, 2.8), red, x, 7.7, FORT_Z + 0.06, false); scene.add(bn); scene.add(mesh(new THREE.CircleGeometry(0.38, 20), gold, x, 8.3, FORT_Z + 0.08, false)); scene.add(mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.7, 6), wood, x, 9.1, FORT_Z + 0.1, false).rotateZ(Math.PI / 2)); }
       const gx = -8; scene.add(mesh(new THREE.BoxGeometry(4.4, 4.6, 0.6), std(0x0e0a0c, { r: 1 }), gx, 1.8, FORT_Z - 1.75, false));

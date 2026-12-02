@@ -44,12 +44,51 @@ function headLife(t, seed) {
   const tilt = lerp(tg(k - 1), tg(k), EZ.out(Math.min(1, u * 2.4))) * (0.35 + 0.65 * talk);
   const nod = (stress ? 12 : 5) * Math.sin(Math.PI * Math.min(1, u * 1.3)) * talk;
   return { headY: nod, tilt, headX: tilt * 0.7 }; }
+// =================== PERFORMANCE: a NEW pose + a NEW expression on every word (≈0.2–0.35 s), snapped in with overshoot ===================
+const XP = { fist: { armL: [14, 6], armR: [155, -70], hop: 14 }, slam: { armL: [62, 40], armR: [62, 40], lean: 14, st: -0.08 },
+  cower: { armL: [140, -130], armR: [140, -130], kneel: 0.3, lean: -6, st: -0.06 }, mouth: { armL: [35, 125], armR: [35, 125], st: 0.05 },
+  shush: { armL: [14, 6], armR: [35, 125], tilt: 8, lean: 6 }, rub: { armL: [62, 75], armR: [62, 75], lean: 8, kneel: 0.12 },
+  peek: { armL: [20, 20], armR: [20, 20], lean: 18, tilt: 14, kneel: 0.2 }, pump: { armL: [14, 6], armR: [165, -45], hop: 30 },
+  stomp: { armL: [70, -40], armR: [70, -40], hop: 20, st: -0.07 }, leanPt: { armL: [40, -125], armR: [95, 0], lean: 12 },
+  armsOut: { armL: [100, 10], armR: [100, 10], st: 0.06 }, backoff: { armL: [110, -40], armR: [110, -40], lean: -14, hop: 10 } };
+const PZ = (n, t) => { const p = XP[n] || POSE[n] || {}; return typeof p === 'function' ? p(t) : p; };
+const EMO = {
+  smug:     { big: ['pointUp', 'pump', 'armsOut', 'point'], small: ['hips', 'thumbsUp', 'crossArms', 'shrug', 'presenter', 'leanPt'], faces: ['smug', 'proud', 'grin', 'happy', 'scheming', 'sideeye'] },
+  boss:     { big: ['fist', 'slam', 'point', 'pointUp'], small: ['hips', 'crossArms', 'stomp', 'leanPt'], faces: ['angry', 'grumpy', 'determined', 'evil', 'deadpan'] },
+  scared:   { big: ['shock', 'cower', 'backoff', 'flail'], small: ['mouth', 'crouch', 'facepalm', 'sad'], faces: ['scared', 'worried', 'shock', 'panic'] },
+  sneaky:   { big: ['shush', 'rub', 'peek'], small: ['rub', 'shush', 'crossArms', 'hips'], faces: ['scheming', 'evil', 'smug', 'sideeye', 'suspicious'] },
+  cheer:    { big: ['cheer', 'pump', 'pointUp', 'armsOut'], small: ['wave', 'thumbsUp', 'laughPoint', 'hips'], faces: ['happy', 'laugh', 'grin', 'proud'] },
+  panic:    { big: ['flail', 'panic', 'shock', 'backoff'], small: ['point', 'mouth', 'cower', 'armsOut'], faces: ['shock', 'panic', 'scared', 'angry'] },
+  angry:    { big: ['stomp', 'fist', 'slam'], small: ['angry', 'crossArms', 'point', 'hips'], faces: ['angry', 'grumpy', 'evil'] },
+  confused: { big: ['shrug', 'peek', 'backoff'], small: ['think', 'facepalm', 'crouch', 'mouth'], faces: ['confused', 'worried', 'shock', 'suspicious'] },
+  listen:   { big: ['shock', 'mouth', 'backoff'], small: ['hips', 'crossArms', 'think', 'mouth', 'shrug'], faces: ['worried', 'shock', 'suspicious', 'awe', 'confused'] },
+};
+// one step per word (long words / pauses get extra steps every ~0.3 s); stressed words get the BIG poses + a jump
+const STEPS = (() => { const out = []; for (let x = 0; x < WT[0]; x += 0.3) out.push([x, 0]);
+  WT.forEach((s, j) => { const e = j + 1 < WT.length ? WT[j + 1] : 49, d = Math.max(0.05, e - s), n = Math.max(1, Math.round(d / 0.3)); for (let k = 0; k < n; k++) out.push([s + d * k / n, k === 0 && ONS.has(s.toFixed(2)) ? 1 : 0]); });
+  return out; })();
+const hs2 = (a, b) => hsh(a * 12.9898 + b * 78.233);
+function perfStep(E, j, seed) { const big = STEPS[Math.max(0, j)][1], L = big ? E.big : E.small; let k = Math.floor(hs2(j, seed) * L.length); if (k === Math.floor(hs2(j - 1, seed) * L.length)) k = (k + 1) % L.length;
+  return { name: L[k], face: E.faces[Math.floor(hs2(j + 0.5, seed) * E.faces.length)], big }; }
+function perfAt(emo, t, seed, every = 1) { const E = EMO[emo]; let i = 0; while (i < STEPS.length - 1 && t >= STEPS[i + 1][0]) i++; i -= i % every;
+  const cur = perfStep(E, i, seed), prv = perfStep(E, Math.max(0, i - every), seed), A = PZ(prv.name, t), B = PZ(cur.name, t);
+  const u = clamp((t - STEPS[i][0]) / 0.1, 0, 1), k = EZ.back(u), ub = (t - STEPS[i][0]) / 0.34;
+  const mA = (a, b) => { a = a || [14, 6]; b = b || [14, 6]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; }, n = (q) => (A[q] || 0) + ((B[q] || 0) - (A[q] || 0)) * k;
+  const jump = cur.big && ub < 1 ? Math.sin(Math.PI * ub) * 58 : 0, sq = cur.big ? (ub < 0.18 ? -0.1 * (ub / 0.18) : ub < 1 ? 0.08 * Math.sin(Math.PI * (ub - 0.18) / 0.82) : 0) : 0;
+  return { armL: mA(A.armL, B.armL), armR: mA(A.armR, B.armR), lean: n('lean'), tilt: n('tilt'), hop: Math.max(0, n('hop')) + jump, kneel: Math.max(0, n('kneel')), st: n('st') + sq, squash: n('squash'), legOut: n('legOut'), handHead: k > 0.5 ? B.handHead : A.handHead, face: cur.face }; }
+function withPerf(pose, pf) { const keepR = pose.perfKeep === 'R' || (pose.prop && (pose.propHand || 'R') === 'R'), keepL = pose.perfKeep === 'L' || (pose.prop && pose.propHand === 'L');
+  const mix = (a, b, k) => (a && b ? [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k] : a || b);
+  const hh = pf.handHead && !((keepR && pf.handHead === 'R') || (keepL && pf.handHead === 'L')) ? pf.handHead : pose.handHead;
+  return { ...pose, armL: keepL ? mix(pose.armL, pf.armL, 0.3) : pf.armL, armR: keepR ? mix(pose.armR, pf.armR, 0.3) : pf.armR, lean: (pose.lean || 0) + pf.lean, tilt: (pose.tilt || 0) + pf.tilt,
+    hop: (pose.hop || 0) + (pose.sit ? 0 : pf.hop), kneel: pose.sit ? pose.kneel : Math.max(pose.kneel || 0, pf.kneel), st: (pose.st || 0) + pf.st, squash: (pose.squash || 0) + pf.squash,
+    legOut: pose.legOut ?? (pf.legOut || undefined), handHead: hh, face: pose.face && typeof pose.face === 'object' && (pose.face.lip || pose.keepFace) ? pose.face : pf.face }; }
 // the character the narration is about right now: they 'perform' the stressed words (squash → stretch pop, free arm flicks, brows jump)
 const FOCUS = [[5.34, 'GEN'], [8.26, 'KING'], [9.16, 'GEN'], [12.04, 'RIVAL'], [19.06, 'GEN'], [21.56, 'ROW0'], [24.22, 'GEN'], [27.06, 'CMD'], [30.24, 'SCH'], [35.42, 'GEN'], [38.96, 'CMD'], [43.44, 'GEN'], [45.08, 'RIVAL'], [99, 'CMD']];
 const focusAt = (t) => FOCUS.find((f) => t < f[0])[1];
 function accent(t) { let k = -1; for (let j = 0; j < WT.length && WT[j] <= t; j++) if (ONS.has(WT[j].toFixed(2))) k = j; if (k < 0) return 0; const u = t - WT[k]; if (u > 0.7) return 0;
   return u < 0.07 ? -0.6 * (u / 0.07) : Math.exp(-(u - 0.07) * 7) * Math.cos((u - 0.07) * 16); }   // -0.6 squash (anticipation) → +1 stretch → springy settle
 const act = (C, pose, camPos) => { const T = Flat2D.T || 0, sd = (C.o.seed || 1) * 1.37, br = Math.sin(T * 2.0 + sd);
+  if (pose.perf && EMO[pose.perf]) pose = withPerf(pose, perfAt(pose.perf, T, sd, pose.perfEvery || 1));
   const ac = C.o.tag && C.o.tag === focusAt(T) && !pose.calm ? accent(T) : 0;
   const arm = (a, k) => (a ? [a[0] + 2.5 * br + k * 14 * Math.max(0, ac), a[1] + k * 10 * Math.max(0, ac)] : a);
   const life = pose.life ?? 1, hl = headLife(T, sd);
@@ -166,38 +205,38 @@ function setup(t, camPos) {
 
   // ======== 0 - 2.48 HOOK: twenty boats of grinning scarecrows glide through the fog toward the fortress ========
   // ======== 3.98 - 5.34 "and he WANTED them to get shot": the general at the bow, fan up, delighted; an arrow thunks in beside him — thumbs up ========
-  if (t < 5.34) { onLead(GEN, 2.05, 0.1); const hit = t > 4.66; act(GEN, { ...keys(t, [[0, { armR: [100, -20], armL: [40, -125] }], [4.3, { armR: [130, -10], armL: [40, -125], tilt: -6 }, 0.15], [4.7, { armR: [95, -120], armL: [70, -95], st: 0.08, rz: -6 }, 0.12, 'back']]), prop: 'fan', propHand: 'R', propFront: true,
+  if (t < 5.34) { onLead(GEN, 2.05, 0.1); const hit = t > 4.66; act(GEN, { perf: t < 4.55 ? 'smug' : null, ...keys(t, [[0, { armR: [100, -20], armL: [40, -125] }], [4.3, { armR: [130, -10], armL: [40, -125], tilt: -6 }, 0.15], [4.7, { armR: [95, -120], armL: [70, -95], st: 0.08, rz: -6 }, 0.12, 'back']]), prop: 'fan', propHand: 'R', propFront: true,
       st: hit ? 0.06 * bounce(t, 4.7, 18, 4) : 0, face: hit ? { eyes: 'happy', mouth: 'bigsmile', brow: 0.9 } : { eyes: 'lid', lid: 0.35, mouth: 'smirk1', brow: 0.5, look: [-0.7, -0.2] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
     onLead(ROW[0], -1.4, 0.55); act(ROW[0], { ...P('row'), prop: 'paddle', propHand: 'R', face: { eyes: 'lid', lid: 0.4, mouth: 'line', brow: 0.8, look: [-0.8, 0] } }, camPos); if (ROW[0].shadow) ROW[0].shadow.visible = false; }
   // ======== 5.34 - 8.26 THE PALACE: "three days to make a hundred thousand arrows" — the king slams the decree open ========
   // ======== 8.26 - 9.16 "or lose his HEAD": the king slices a finger across his throat; the general's head sinks into his collar ========
   if (W(t, 5.34, 9.16)) { const S = PAL; KING.place(S.x, S.y + 1.42, S.z - 8.15);
-    act(KING, { sit: 1, ...keys(t, [[5.34, { armR: [40, -125], armL: [40, -125], lean: -4 }], [6.98, { armR: [150, 20], armL: [40, -125], st: 0.12, lean: 6 }, 0.12, 'back'], [7.62, { armR: [100, -20], armL: [40, -125], st: 0 }, 0.18], [8.26, { armR: [118, -150], armL: [40, -125], lean: 10, st: -0.05 }, 0.08], [8.5, { armR: [118, -112], armL: [40, -125], lean: 14 }, 0.16]]),
+    act(KING, { sit: 1, perf: 'boss', perfKeep: W(t, 6.75, 7.75) || t > 8.12 ? 'R' : null, ...keys(t, [[5.34, { armR: [40, -125], armL: [40, -125], lean: -4 }], [6.98, { armR: [150, 20], armL: [40, -125], st: 0.12, lean: 6 }, 0.12, 'back'], [7.62, { armR: [100, -20], armL: [40, -125], st: 0 }, 0.18], [8.26, { armR: [118, -150], armL: [40, -125], lean: 10, st: -0.05 }, 0.08], [8.5, { armR: [118, -112], armL: [40, -125], lean: 14 }, 0.16]]),
       face: faceK(t, [[5.34, { eyes: 'lid', lid: 0.4, mouth: 'smirk1', brow: -0.6, look: [0.5, 0.4] }], [6.98, { eyes: 'stare', mouth: 'grin', brow: -0.9, look: [0.6, 0.5] }], [8.26, { eyes: 'lid', lid: 0.45, lidTilt: -0.45, mouth: 'psycho', brow: -1.2, look: [0.6, 0.6] }]]) }, camPos); if (KING.shadow) KING.shadow.visible = false;
     Wd.decree.visible = t > 6.7; { const u = EZ.back(clamp((t - 6.85) / 0.3, 0, 1)); Wd.decree.position.set(1.7, 3.0, -7.3); Wd.decree.scale.set(1, Math.max(0.02, u), 1); Wd.decree.rotation.set(0, -0.3, 0); }
-    GEN.place(S.x + 0.35, S.y + 0.25, S.z - 2.6); const gulp = t > 8.5; act(GEN, { kneel: 0.55, armL: [40, -125], armR: [40, -125], prop: 'fan', propHand: 'R', st: gulp ? -0.28 + 0.04 * bounce(t, 8.5, 20, 5) : 0, sx: gulp ? 1.12 : 1, sweat: gulp ? t * 3 : 0,
+    GEN.place(S.x + 0.35, S.y + 0.25, S.z - 2.6); const gulp = t > 8.5; act(GEN, { perf: t < 8.26 ? 'listen' : null, perfEvery: 2, kneel: 0.55, armL: [40, -125], armR: [40, -125], prop: 'fan', propHand: 'R', st: gulp ? -0.28 + 0.04 * bounce(t, 8.5, 20, 5) : 0, sx: gulp ? 1.12 : 1, sweat: gulp ? t * 3 : 0,
       face: gulp ? { eyes: 'tiny', mouth: 'wobble', brow: 1.5, look: [0, -0.4] } : t > 6.98 ? { eyes: 'wide', mouth: 'smallO', brow: 1.0, look: [0, -0.7] } : { eyes: 'lid', lid: 0.3, mouth: 'smirk1', brow: 0.3, look: [0, -0.6] } }, camPos);
-    RIVAL.place(S.x - 2.4, S.y + 1.0, S.z - 6.6); act(RIVAL, { armL: [55, -150], armR: [55, -150], rz: t > 8.26 ? -6 : 0, face: t > 8.26 ? { eyes: 'lid', lid: 0.45, lidTilt: -0.4, mouth: 'grin', brow: -0.9, look: [0.8, 0.5] } : { eyes: 'lid', lid: 0.5, mouth: 'smirk1', brow: -0.5, look: [0.8, 0.3] } }, camPos); }
+    RIVAL.place(S.x - 2.4, S.y + 1.0, S.z - 6.6); act(RIVAL, { perf: 'sneaky', perfEvery: 2, armL: [55, -150], armR: [55, -150], rz: t > 8.26 ? -6 : 0, face: t > 8.26 ? { eyes: 'lid', lid: 0.45, lidTilt: -0.4, mouth: 'grin', brow: -0.9, look: [0.8, 0.5] } : { eyes: 'lid', lid: 0.5, mouth: 'smirk1', brow: -0.5, look: [0.8, 0.3] } }, camPos); }
   // ======== the court (5.34 - 12.04): guards flank the throne, officials line the carpet and react ========
   if (W(t, 5.34, 12.04)) { const S = PAL; GUARDS.forEach((Gd, k) => { const sx = k ? 1 : -1; Gd.place(S.x + sx * 3.25, S.y + 1.0, S.z - 6.3); act(Gd, { life: 0.25, armR: [12, 4], armL: [30, -40], prop: 'spear', propHand: 'R', propFront: true, face: { eyes: 'lid', lid: 0.45, mouth: 'flat', brow: -0.6, look: [-sx * 0.4, 0] } }, camPos); });
     OFFS.forEach((O, k) => { const sx = k % 2 ? 1 : -1, z = [-3.4, -3.4, -1.2, -1.2, 1.0, 1.0][k]; O.place(S.x + sx * (2.55 + (k >> 1) * 0.12), S.y + 0.2, S.z + z); const gasp = W(t, 8.32, 9.2);
-      act(O, { life: 0.6, armL: [70, -100], armR: [70, -100], prop: 'tablet', propHand: 'R', propFront: true, lean: gasp ? -8 : 8, st: gasp ? 0.06 : 0, face: gasp ? { eyes: 'wide', mouth: 'o', brow: 1.3, open: true } : t > 9.16 ? { eyes: 'lid', lid: 0.35, mouth: 'line', brow: 0.6, look: [sx * -0.8, 0] } : { eyes: 'lid', lid: 0.45, mouth: 'smirk1', brow: 0.2, look: [0, -0.5] }, open: gasp }, camPos); }); }
+      act(O, { life: 0.6, perf: gasp ? null : 'listen', perfEvery: 3, armL: [70, -100], armR: [70, -100], prop: 'tablet', propHand: 'R', propFront: true, lean: gasp ? -8 : 8, st: gasp ? 0.06 : 0, face: gasp ? { eyes: 'wide', mouth: 'o', brow: 1.3, open: true } : t > 9.16 ? { eyes: 'lid', lid: 0.35, mouth: 'line', brow: 0.6, look: [sx * -0.8, 0] } : { eyes: 'lid', lid: 0.45, mouth: 'smirk1', brow: 0.2, look: [0, -0.5] }, open: gasp }, camPos); }); }
   // ======== 9.16 - 12.04 "His rival hid every feather in the kingdom, JUST TO BE SURE": tiptoes off with a bulging feather sack, then plucks the general's own plume ========
   GEN.o.plume = t >= 11.5 && t < 38.96 ? false : '#f6f2ea';
   if (W(t, 9.16, 12.04)) { const S = PAL; GEN.place(S.x + 1.3, S.y + 0.2, S.z + 1.9); const plucked = t > 11.5;
-    act(GEN, { armL: [40, -125], armR: [100, -20], prop: 'fan', propHand: 'R', face: plucked ? { eyes: 'wide', mouth: 'line', brow: 1.2, look: [0, -0.9] } : { eyes: 'lid', lid: 0.35, mouth: 'smirk1', brow: 0.4, look: [0.7, 0] }, st: plucked ? 0.05 * bounce(t, 11.5, 14, 4) : 0 }, camPos);
+    act(GEN, { perf: plucked ? 'confused' : 'smug', perfEvery: 2, armL: [40, -125], armR: [100, -20], prop: 'fan', propHand: 'R', face: plucked ? { eyes: 'wide', mouth: 'line', brow: 1.2, look: [0, -0.9] } : { eyes: 'lid', lid: 0.35, mouth: 'smirk1', brow: 0.4, look: [0.7, 0] }, st: plucked ? 0.05 * bounce(t, 11.5, 14, 4) : 0 }, camPos);
     const walk = clamp((t - 9.16) / 2.1, 0, 1), rx = lerp(-5.5, 0.55, walk), ph = t * 9; RIVAL.place(S.x + rx, S.y + 0.2, S.z + 1.2);
-    act(RIVAL, { ...(t < 11.26 ? { legL: [-55 + 45 * Math.sin(ph), -95 + 40 * Math.sin(ph)], legR: [-55 - 45 * Math.sin(ph), -95 - 40 * Math.sin(ph)], armL: [60, -60], armR: [150, 30], st: 0.14 + 0.05 * Math.abs(Math.sin(ph)), rz: 10 } : { armL: [60, -60], armR: [160, 20], st: 0.22, rz: -8 }),
+    act(RIVAL, { perf: t < 11.26 ? 'sneaky' : t > 11.9 ? 'smug' : null, perfKeep: 'R', ...(t < 11.26 ? { legL: [-55 + 45 * Math.sin(ph), -95 + 40 * Math.sin(ph)], legR: [-55 - 45 * Math.sin(ph), -95 - 40 * Math.sin(ph)], armL: [60, -60], armR: [150, 30], st: 0.14 + 0.05 * Math.abs(Math.sin(ph)), rz: 10 } : { armL: [60, -60], armR: [160, 20], st: 0.22, rz: -8 }),
       prop: 'featherSack', propHand: 'L', propFront: true, face: t < 11.26 ? { eyes: 'lid', lid: 0.5, lidTilt: -0.35, mouth: 'grin', brow: -1.0, look: [0.8, 0] } : { eyes: 'lid', lidL: 0.05, lidR: 0.9, mouth: 'grin', brow: 0.8 } }, camPos); }
   // ======== 12.04 - 14.62 "So for two days, he did NOTHING. He went FISHING.": lazing on the dock, hat over his eyes; DAYS LEFT flips 3-2-1; the rival boils ========
   if (W(t, 12.04, 14.62)) { GEN.place(0.4, 1.125, -1.1); act(GEN, { sit: 1, armR: [125, -20], armL: [30, -150], prop: 'rod', propHand: 'R', lean: -18, rz: -8, hatOff: -26, face: { eyes: 'closed', mouth: 'smile', brow: 0.4 }, mark: (t * 1.3) % 1 < 0.5 ? 'z' : 'Z' }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
     Wd.daySign.position.set(1.25, 2.25, -2.3); Wd.daySign.rotation.set(0, -0.2, 0); Wd.daySign.userData.set(t < 12.6 ? '3' : t < 13.3 ? '2' : '1'); Wd.daySign.scale.y = 1 - 0.25 * Math.max(bounce(t, 12.6, 25, 6), bounce(t, 13.3, 25, 6), 0);
-    RIVAL.place(-0.75, 1.125, -0.7); act(RIVAL, { armL: [40, -150], armR: [40, -150], st: -0.04, steam: 1, tint: ['#e8402a', 0.25], face: { eyes: 'lid', lid: 0.3, lidTilt: -0.5, mouth: 'teeth', brow: -1.4, look: [0.8, 0.5] } }, camPos);
+    RIVAL.place(-0.75, 1.125, -0.7); act(RIVAL, { perf: 'angry', armL: [40, -150], armR: [40, -150], st: -0.04, steam: 1, tint: ['#e8402a', 0.25], face: { eyes: 'lid', lid: 0.3, lidTilt: -0.5, mouth: 'teeth', brow: -1.4, look: [0.8, 0.5] } }, camPos);
     if (t > 13.9) { FISH.visible = true; const u = clamp((t - 14.0) / 0.55, 0, 1); FISH.position.set(0.9 + u * 0.4, 1.4 + Math.sin(u * Math.PI) * 1.4, -3.2 + u * 1.2); FISH.material.rotation = -u * 3; } }
   // ======== 14.62 - 17.4 "On the third night, a fog rolled in so thick" — it swallows the dock ========
   // ======== 17.4 - 19.06 "you couldn't see your own FEET": he looks down — no feet; pulls a leg up to check, puts it back ========
   if (W(t, 14.62, 19.06)) { GEN.place(0.3, 1.125, -0.8); const check = W(t, 18.2, 18.9);
-    act(GEN, { armL: [40, -125], armR: [100, -20], prop: 'fan', propHand: 'R', ...(check ? { legL: [-80, -10], legR: [0, 0], st: 0.06, rz: -4 } : {}), lean: t > 17.4 ? 18 : 0,
+    act(GEN, { perf: check ? null : 'confused', armL: [40, -125], armR: [100, -20], prop: 'fan', propHand: 'R', ...(check ? { legL: [-80, -10], legR: [0, 0], st: 0.06, rz: -4 } : {}), lean: t > 17.4 ? 18 : 0,
       face: t < 17.4 ? { eyes: 'lid', lid: 0.3, mouth: 'smirk1', brow: 0.6, look: [-0.8, -0.2] } : check ? { eyes: 'wide', mouth: 'smallO', brow: 1.2, look: [0.6, 0.9] } : { eyes: 'tiny', mouth: 'line', brow: 1.3, look: [0, 1] } }, camPos);
     if (t > 17.0) { GROUNDFOG.visible = true; GROUNDFOG.position.set(0.3, 1.125 + 0.3, -0.8 + 0.35); GROUNDFOG.lookAt(camPos.x, GROUNDFOG.position.y, camPos.z); GROUNDFOG.material.opacity = 0.97 * sstep(17.0, 17.4, t) * (1 - sstep(18.7, 18.86, t)); } }
   // ======== 19.06 - 21.56 "He STUFFED every boat with straw soldiers": a rower crams straw into a scarecrow (it puffs up), another one is flung into a boat ========
@@ -209,13 +248,13 @@ function setup(t, camPos) {
     ROW[1].place(1.8, 1.125, 2.9); act(ROW[1], { ...keys(t, [[19.06, { armL: [60, -20], armR: [60, -20] }], [20.1, { armL: [20, 40], armR: [20, 40], lean: 20, st: -0.12 }, 0.15], [20.3, { armL: [170, 10], armR: [170, 10], lean: -12, st: 0.15 }, 0.08, 'out'], [20.9, { armL: [40, -125], armR: [40, -125], st: 0 }, 0.2]]), face: t < 20.3 ? { eyes: 'squeeze', mouth: 'teeth', brow: -0.8 } : { eyes: 'happy', mouth: 'smile', brow: 0.6 } }, camPos); }
   // ======== 21.56 - 24.22 "rowed toward the enemy, and started banging DRUMS": rowers in sync; the general beats a little drum with his fan ========
   if (W(t, 21.56, 24.22)) { onLead(GEN, 1.9, 0.2); const drum = t > 22.86, hit = drum ? Math.abs(Math.sin(t * 9)) : 0;
-    act(GEN, { armR: drum ? [lerp(60, 130, hit), -20] : [100, -20], armL: [40, -125], prop: 'fan', propHand: 'R', propFront: true, st: drum ? -0.05 * (1 - hit) : 0, face: drum ? { eyes: 'closed', mouth: 'grin', brow: 0.6 } : { eyes: 'lid', lid: 0.35, mouth: 'smirk1', brow: 0.4, look: [-0.8, 0] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
+    act(GEN, { perf: 'cheer', armR: drum ? [lerp(60, 130, hit), -20] : [100, -20], armL: [40, -125], prop: 'fan', propHand: 'R', propFront: true, st: drum ? -0.05 * (1 - hit) : 0, face: drum ? { eyes: 'closed', mouth: 'grin', brow: 0.6 } : { eyes: 'lid', lid: 0.35, mouth: 'smirk1', brow: 0.4, look: [-0.8, 0] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
     if (drum) { DRUM3.visible = true; const w = Wd.boats[LEAD].localToWorld(V(1.55, 0.25, 0.45)); DRUM3.position.copy(w); toCamObj(DRUM3, 0.3, camPos); }
     ROW.forEach((R2, i) => { onLead(R2, -1.6 + i * 1.0, i % 2 ? 0.55 : -0.55); const ph = t * 6; act(R2, { armL: [70 + 40 * Math.sin(ph), 20], armR: [70 + 40 * Math.sin(ph), 20], prop: 'paddle', propHand: 'R', lean: 12 * Math.sin(ph), st: 0.04 * Math.sin(ph), face: { eyes: 'squeeze', mouth: 'teeth', brow: -0.6 } }, camPos); if (R2.shadow) R2.shadow.visible = false; }); }
   // ======== 24.22 - 27.06 the WALL: the commander squints at shadows in the fog… "FIRE EVERYTHING!" (his line: lip-sync, stretched tall, sword up) ========
   if (W(t, 24.22, 27.06) || W(t, 35.42, 38.96)) { CMD.place(3.5, FORT_Y, FORT_Z - 2.6); const fire = t >= 26.14 && t < 27.06, see = t >= 35.42;
     const pose = fire ? { armR: [168, 10], armL: [120, -20], prop: 'sword', propHand: 'R', propFront: true, st: 0.22 + 0.05 * bounce(t, 26.14, 14, 3), lean: -8 } : see ? { armL: [40, -125], armR: [95, -150], turn: -0.6, st: t > 37.9 ? 0.2 * sstep(37.9, 38.05, t) : 0 } : { armR: [100, -150], armL: [40, -125], lean: 16, turn: -0.5 };
-    act(CMD, { ...pose, open: fire, face: fire ? lip(t, { eyes: 'tiny', brow: -1.6 }) : see ? (t > 37.9 ? { eyes: 'tiny', mouth: 'scream', brow: 1.7 } : { eyes: 'lid', lid: 0.55, squint: 0.3, mouth: 'line', brow: -0.8, look: [-0.9, 0.5] }) : { eyes: 'lid', lid: 0.7, squint: 0.35, mouth: 'flat', brow: -1.2, look: [-0.9, 0.6] } }, camPos); }
+    act(CMD, { perf: fire || t > 37.9 ? null : see ? 'panic' : 'confused', ...pose, open: fire, face: fire ? lip(t, { eyes: 'tiny', brow: -1.6 }) : see ? (t > 37.9 ? { eyes: 'tiny', mouth: 'scream', brow: 1.7 } : { eyes: 'lid', lid: 0.55, squint: 0.3, mouth: 'line', brow: -0.8, look: [-0.9, 0.5] }) : { eyes: 'lid', lid: 0.7, squint: 0.35, mouth: 'flat', brow: -1.2, look: [-0.9, 0.6] } }, camPos); }
   // ======== 29.0 - 30.24 "thunk, THUNK, THUNK": three arrows hit the hero scarecrow — its grin gets bigger each time; the general sips tea beside it ========
   if (W(t, 28.9, 30.3)) { const sw = onLead(SCH, 0.2, -0.3); const hits = [29.0, 29.3, 29.76].filter((h) => t >= h).length;
     act(SCH, { armL: [88, 4], armR: [92, -4], st: 0.08 * Math.max(bounce(t, 29.0, 22, 6), bounce(t, 29.3, 22, 6), bounce(t, 29.76, 22, 6), 0), open: hits >= 3, face: { eyes: 'dot', mouth: ['smirk1', 'smile', 'smile', 'bigsmile'][hits], brow: 0.3 + hits * 0.3 } }, camPos); if (SCH.shadow) SCH.shadow.visible = false;
@@ -223,7 +262,7 @@ function setup(t, camPos) {
     onLead(GEN, 1.4, -0.05); act(GEN, { armR: [120, -150], armL: [40, -125], face: { eyes: 'closed', mouth: 'smile', brow: 0.5 } }, camPos); if (GEN.shadow) GEN.shadow.visible = false; CUP3.visible = true; CUP3.position.copy(GEN.toWorld(GEN.handR)); toCamObj(CUP3, 0.12, camPos); }
   // ======== 30.24 - 32.96 "When one side got too HEAVY, he just TURNED the boats around": the boat heels over, rowers slide; one fan-tap and it spins ========
   if (W(t, 30.24, 32.96)) { onLead(GEN, 1.0, 0.45); const spin = W(t, 31.82, 32.46);
-    act(GEN, { ...(t < 31.6 ? { armL: [40, -125], armR: [100, -20], rz: -8, face: { eyes: 'lid', lid: 0.3, mouth: 'line', brow: 1.0, look: [-0.6, 0.6] } } : { armR: [95, 0], armL: [40, -125], lean: 10, face: { eyes: 'lid', lid: 0.4, mouth: 'smirk1', brow: 0.6, look: [-0.8, 0] } }), prop: 'fan', propHand: 'R', propFront: true }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
+    act(GEN, { perf: t < 31.5 ? 'scared' : t > 31.9 ? 'smug' : null, ...(t < 31.6 ? { armL: [40, -125], armR: [100, -20], rz: -8, face: { eyes: 'lid', lid: 0.3, mouth: 'line', brow: 1.0, look: [-0.6, 0.6] } } : { armR: [95, 0], armL: [40, -125], lean: 10, face: { eyes: 'lid', lid: 0.4, mouth: 'smirk1', brow: 0.6, look: [-0.8, 0] } }), prop: 'fan', propHand: 'R', propFront: true }, camPos); if (GEN.shadow) GEN.shadow.visible = false;
     ROW.forEach((R2, i) => { const slide = t < 31.82 ? -0.45 * sstep(30.6, 31.2, t) : 0; onLead(R2, -1.8 + i * 1.0, -0.2 + slide); act(R2, { armL: [150, 20], armR: [150, 20], rz: t < 31.82 ? 22 * sstep(30.6, 31.2, t) : spin ? 40 * Math.sin(t * 25 + i) : 0, face: spin || t > 32.46 ? { eyes: 'tiny', mouth: 'wobble', brow: 1.4, look: [Math.sin(t * 20 + i), 0] } : { eyes: 'wide', mouth: 'o', brow: 1.3 } }, camPos); if (R2.shadow) R2.shadow.visible = false; }); }
   // ======== 32.96 - 35.42 "straw doesn't STOP an arrow. It CATCHES it.": an arrow PINGS off a pot lid… the next one sinks into a straw bale and stays ========
   if (W(t, 32.96, 35.42)) { const b = Wd.boats[LEAD], bp = b.position; ROW[0].place(bp.x - 1.4, bp.y - 0.25, bp.z - 0.4); act(ROW[0], { armL: [90, -10], armR: [90, -10], face: t > 33.8 ? { eyes: 'squeeze', mouth: 'teeth', brow: 1.0 } : { eyes: 'wide', mouth: 'line', brow: 1.0, look: [0, -0.4] } }, camPos); if (ROW[0].shadow) ROW[0].shadow.visible = false;
@@ -239,13 +278,13 @@ function setup(t, camPos) {
   if (W(t, 38.96, 43.44)) { Wd.arrowSign.visible = true; const b = Wd.boats[LEAD]; b.updateMatrixWorld(true); Wd.arrowSign.position.copy(b.localToWorld(V(1.3, 2.95, 0.3))); Wd.arrowSign.scale.setScalar(1.0); Wd.arrowSign.lookAt(camPos.x, Wd.arrowSign.position.y, camPos.z);
     const v = Math.round(112000 * EZ.out(clamp((t - 39.3) / 1.3, 0, 1))); Wd.arrowSign.userData.set(v.toLocaleString('en-US')); }
   // ======== 41.9 - 43.44 "THANKS FOR THE ARROWS!" (his line: lip-sync) — waving the fan at the fortress ========
-  if (W(t, 38.96, 43.44)) { onLead(GEN, 1.9, 0.2); const yell = t >= 42.3; act(GEN, { ...(yell ? { armR: [132 + 14 * Math.sin(t * 16), 30 + 15 * Math.sin(t * 16)], armL: [70, -95], st: 0.12, lean: -6, propBack: true } : { armR: [100, -20], armL: [40, -125], propFront: true }), prop: 'fan', propHand: 'R',
+  if (W(t, 38.96, 43.44)) { onLead(GEN, 1.9, 0.2); const yell = t >= 42.3; act(GEN, { perf: yell ? null : 'cheer', ...(yell ? { armR: [132 + 14 * Math.sin(t * 16), 30 + 15 * Math.sin(t * 16)], armL: [70, -95], st: 0.12, lean: -6, propBack: true } : { armR: [100, -20], armL: [40, -125], propFront: true }), prop: 'fan', propHand: 'R',
       open: yell, face: yell ? lip(t, { eyes: 'happy', brow: 0.9 }) : { eyes: 'lid', lid: 0.3, mouth: 'grin', brow: 0.7, look: [-0.8, 0] } }, camPos); if (GEN.shadow) GEN.shadow.visible = false; }
   // ======== 43.44 - 45.08 "His rival FAINTED.": he sees the porcupine boats — stiff as a plank, he topples backwards off the dock — SPLASH ========
   if (W(t, 43.44, 45.08)) { const fall = sstep(44.06, 44.42, t), drop = t > 44.42 ? Math.min(1.6, (t - 44.42) * 4) : 0; RIVAL.place(1.25 + 0.9 * fall, 1.125 - drop, 0.9);
-    act(RIVAL, { armL: t > 44.06 ? [10, 0] : [150, 10], armR: t > 44.06 ? [10, 0] : [150, 10], st: t < 44.06 ? 0.25 * sstep(43.6, 43.8, t) : 0.08, rz: 96 * fall, face: t < 44.06 ? { eyes: 'tiny', mouth: 'scream', brow: 1.7 } : { eyes: 'closed', mouth: 'line', brow: 1.0 } }, camPos); if (RIVAL.shadow) RIVAL.shadow.visible = drop < 0.3; }
+    act(RIVAL, { perf: t < 43.6 ? 'scared' : null, armL: t > 44.06 ? [10, 0] : [150, 10], armR: t > 44.06 ? [10, 0] : [150, 10], st: t < 44.06 ? 0.25 * sstep(43.6, 43.8, t) : 0.08, rz: 96 * fall, face: t < 44.06 ? { eyes: 'tiny', mouth: 'scream', brow: 1.7 } : { eyes: 'closed', mouth: 'line', brow: 1.0 } }, camPos); if (RIVAL.shadow) RIVAL.shadow.visible = drop < 0.3; }
   // ======== 45.08 - 48.06 "the next battle THROWING ROCKS": no arrows left — the archers hurl stones; one bonks the commander ========
-  if (t >= 45.08) { CMD.place(3.5, FORT_Y, FORT_Z - 2.6); const bonk = t > 47.14; act(CMD, { ...(bonk ? { armL: [60, -60], armR: [60, -60], st: -0.32 + 0.1 * bounce(t, 47.2, 16, 4), sx: 1.15 } : { armR: [160 - 120 * Math.max(0, Math.sin(t * 6)), 20], armL: [40, -60], lean: 6 }),
+  if (t >= 45.08) { CMD.place(3.5, FORT_Y, FORT_Z - 2.6); const bonk = t > 47.14; act(CMD, { perf: bonk ? null : 'angry', perfKeep: 'R', ...(bonk ? { armL: [60, -60], armR: [60, -60], st: -0.32 + 0.1 * bounce(t, 47.2, 16, 4), sx: 1.15 } : { armR: [160 - 120 * Math.max(0, Math.sin(t * 6)), 20], armL: [40, -60], lean: 6 }),
       face: bonk ? { eyes: 'tiny', mouth: 'wobble', brow: 1.4, look: [Math.sin(t * 14) * 0.9, -0.5] } : { eyes: 'lid', lid: 0.45, lidTilt: -0.4, mouth: 'teeth', brow: -1.2, look: [0, 0.5] } }, camPos);
     const M = new THREE.Matrix4(), one = V(1, 1, 1), Q = new THREE.Quaternion(); let n = 0; for (let i = 0; i < 26; i++) { const t0 = 45.2 + i * 0.11, u = (t - t0) / 1.2; if (u < 0 || u > 1) continue; const ox = -30 + (i * 23) % 60, o = V(ox, FORT_Y + 1.4, FORT_Z + 0.4), e = V(ox * 0.7, -0.5, FORT_Z + 12 + (i % 5) * 2); const p = o.clone().lerp(e, u); p.y += 5 * u * (1 - u) * 2; Q.setFromEuler(new THREE.Euler(u * 6, u * 4, 0)); M.compose(p, Q, one); ROCKS.setMatrixAt(n++, M); }
     if (t > 46.9) { const u = clamp((t - 46.9) / 0.25, 0, 1), hd = CMD.headWorld().add(V(0, 0.4, 0)); const p = hd.clone().add(V(2.5 * (1 - u), 2.2 * (1 - u) + Math.sin(u * Math.PI) * 0.6, 0)); if (t > 47.15) p.copy(hd).add(V(0.5 * (t - 47.15), -2 * (t - 47.15) ** 2 + 0.6 * (t - 47.15), 0.3)); M.compose(p, Q, V(1.4, 1.4, 1.4)); ROCKS.setMatrixAt(n++, M); }
@@ -284,12 +323,11 @@ function camera() {
   pov(14.62, 19.06, fly([[14.62, V(9, 4.5, 11)], [16.8, V(4.6, 2.7, 5.6)], [17.4, V(3.0, 2.1, 3.3)], [19.06, V(2.1, 1.8, 2.1)]]), fly([[14.62, V(0, 1.4, -1.5)], [17.4, V(0.3, 1.6, -0.8)], [19.06, V(0.3, 1.55, -0.8)]]), { fov: 44, push: 1.0 });   // the fog rolls in… no feet
   pov(19.06, 21.56, (t) => V(-3.2, 2.3, 5.6).lerp(V(0.6, 1.9, 5.4), sstep(19.06, 21.56, t)), (t) => V(1.4, 1.5, 1.6).lerp(V(3.2, 1.1, 2.6), sstep(20.25, 20.9, t)), { fov: 46, push: 1.0 });   // truck right with the flung scarecrow
   pov(21.56, 27.06, fly([[21.56, V(-1.2, 1.9, 0.8)], [23.4, (t) => V(0.0, 2.3, bz(t) + 5.3)], [24.6, V(6, 5.5, -22)], [25.7, V(7.6, FORT_Y + 2.8, -32)], [26.14, V(6.0, FORT_Y + 2.1, -35.6)], [27.06, V(5.5, FORT_Y + 2.0, -36.2)]]),
-    fly([[21.56, (t) => fleetPos(LEAD, t).clone().add(V(0.6, 0.9, 0))], [23.4, (t) => fleetPos(LEAD, t).clone().add(V(0.6, 0.9, 0))], [24.6, V(4, 7, -36)], [25.7, head(CMD, -0.25)], [27.06, head(CMD, -0.25)]]), { fov: 42, push: 1.0, zoomK: [[22.86, 1.1, 0.08], [26.14, 1.35, 0.06]] });   // row → rise → FIRE EVERYTHING!
-  pov(27.06, 30.24, fly([[27.06, V(9, FORT_Y + 5.5, -45)], [28.0, V(5, FORT_Y + 2, -36)], [28.9, lead(1.0, 1.5, -3.4)], [30.24, lead(0.5, 1.4, -2.6)]]), fly([[27.06, V(-2, 0.6, -18)], [28.0, V(-2, 1, -17)], [28.9, lead(0.4, 1.05, -0.3)], [30.24, lead(0.4, 1.05, -0.3)]]), { fov: 44, push: 1.0, zoomK: [[29.3, 1.08, 0.06], [29.76, 1.16, 0.06]] });   // arrows rain… thunk thunk THUNK
+    fly([[21.56, (t) => fleetPos(LEAD, t).clone().add(V(0.6, 0.9, 0))], [22.0, head(GEN, -0.35)], [23.4, head(GEN, -0.35)], [24.6, V(4, 7, -36)], [25.7, head(CMD, -0.25)], [27.06, head(CMD, -0.25)]]), { fov: 42, push: 1.0, zoomK: [[22.86, 1.1, 0.08], [26.14, 1.35, 0.06]] });   // row → rise → FIRE EVERYTHING!
+  pov(27.06, 30.24, fly([[27.06, V(6.8, FORT_Y + 4.2, -33.5)], [28.0, V(4.5, FORT_Y + 0.5, -27)], [28.9, lead(1.0, 1.5, -3.4)], [30.24, lead(0.5, 1.4, -2.6)]]), fly([[27.06, V(-2, 0.6, -18)], [28.0, V(-2, 1, -17)], [28.9, lead(0.4, 1.05, -0.3)], [30.24, lead(0.4, 1.05, -0.3)]]), { fov: 44, push: 1.0, zoomK: [[29.3, 1.08, 0.06], [29.76, 1.16, 0.06]] });   // arrows rain… thunk thunk THUNK
   pov(30.24, 32.96, (t) => { const a = lerp(0.85, -0.55, sstep(30.24, 32.96, t)); return bw(0.2, 0.55, 0)().add(V(Math.sin(a) * 5.6, 2.4, Math.cos(a) * 5.6)); }, bw(0.2, 0.55, 0), { fov: 46, push: 1.0 });   // orbit while the boat heels and spins
   pov(32.96, 35.42, (t) => bw(-1.1, 1.6, -4.4)().lerp(bw(2.4, 1.4, -3.8)(), sstep(34.0, 34.5, t)).add(V(0, -0.1 * (t - 32.96), 0.3 * (t - 32.96))), (t) => bw(-1.3, 0.9, -0.4)().lerp(bw(0.6, 0.35, -0.7)(), sstep(34.0, 34.5, t)), { fov: 44 });   // ping vs. catch
-  pov(35.42, 37.9, L(V(5.6, FORT_Y + 2.3, FORT_Z - 8.6), V(4.6, FORT_Y + 2.7, FORT_Z - 7.4), 35.42, 37.9), () => V(3, 2.4, -13), { fov: 56, push: 1.0 });   // crane over the commander's shoulder into the fog
-  shot(37.9, 38.96, { rig: 'push', at: head(CMD, -0.2), size: 1.9, az: 8, el: 4, fov: 32, push: 1.08, zoomK: [[37.92, 1.3, 0.06]] });   // twenty scarecrows → twenty thousand men
+  pov(35.42, 38.96, (t) => L(V(5.6, FORT_Y + 2.3, FORT_Z - 8.6), V(4.6, FORT_Y + 2.7, FORT_Z - 7.4), 35.42, 37.9)(t).lerp(V(4.2, FORT_Y + 2.0, FORT_Z - 4.6), EZ.out(clamp((t - 37.86) / 0.22, 0, 1))), (t) => V(3, 2.4, -13).lerp(head(CMD, -0.15)(), EZ.out(clamp((t - 37.84) / 0.2, 0, 1))), { fov: 54, push: 1.0, zoomK: [[37.95, 1.25, 0.06]] });   // over the shoulder into the fog… CRASH-dolly onto his face (the army behind him)   // crane over the commander's shoulder into the fog
   pov(38.96, 43.44, fly([[38.96, (t) => V(-10, 7, bz(t) + 9)], [40.6, (t) => V(-4, 4.2, bz(t) + 6)], [41.9, (t) => V(-0.4, 2.1, bz(t) + 3.4)], [43.44, (t) => V(-0.45, 1.95, bz(t) + 2.8)]]),
     fly([[38.96, (t) => fleetPos(LEAD, t).clone().add(V(1, 1, 0))], [40.6, (t) => fleetPos(LEAD, t).clone().add(V(1, 1.2, 0))], [41.9, head(GEN, -0.3)], [43.44, head(GEN, -0.3)]]), { fov: 40, push: 1.0 });   // sunrise fleet → THANKS FOR THE ARROWS!
   pov(43.44, 45.08, (t) => V(lerp(0.2, 0.6, sstep(43.44, 45.08, t)), 2.0 - 0.35 * sstep(43.44, 44.06, t) + 1.9 * sstep(44.06, 44.8, t), lerp(5.4, 4.7, sstep(43.44, 45.08, t))), (t) => V(lerp(1.7, 2.3, sstep(44.06, 44.7, t)), lerp(1.6, 0.15, sstep(44.06, 44.7, t)), 0.9), { fov: 46, push: 1.0 });   // follow the fall to the SPLASH
@@ -298,7 +336,12 @@ function camera() {
 
 // =================== DYNAMIC CAMERA RAIL ===================
 const shotCam = dynamicCam(CINE);
-const WHIP = [5.34, 12.04, 14.62, 19.06, 21.56, 27.06, 37.9, 38.96, 43.44, 45.08];   // whip-pans (new place, or a move that would pass through walls)
+const WHIP = [5.34, 12.04, 14.62, 38.96];   // whip-pans ONLY where the place or the time of day jumps (into / out of the palace, night falls, sunrise)
+// everywhere else the SAME camera flies on to the next subject: a fast curved move (through a 'via' point that clears walls and people)
+const MOVE = { '8.26': { d: 0.42, via: () => V(PAL.x - 1.7, PAL.y + 2.5, PAL.z - 2.2) }, '9.16': { d: 0.5, via: () => V(PAL.x - 1.8, PAL.y + 3.1, PAL.z + 3.0) },
+  '19.06': { d: 0.55, via: () => V(-0.6, 3.3, 3.4) }, '21.56': { d: 0.55, via: 'up' }, '27.06': { d: 0.55 }, '30.24': { d: 0.5, via: () => bw(2.5, 3.6, 1.0)() },
+  '32.96': { d: 0.55, via: () => bw(-3.5, 3.8, 0)() }, '35.42': { d: 0.8, via: () => V(5.5, FORT_Y + 6, FORT_Z + 2) }, '37.9': { d: 0.22 },
+  '43.44': { d: 0.45, via: 'up' }, '45.08': { d: 0.7, via: 'up' } };
 const TV = (c) => ({ pos: V(...c.pos), look: V(...c.look), fov: c.fov, roll: c.roll });
 let FXS = { blur: 0, zoom: 0 };
 function camAt(t) {
@@ -311,11 +354,14 @@ function camAt(t) {
       const right = V().crossVectors(fwd, V(0, 1, 0)).normalize(), k = before ? EZ.in((t - (b - WA)) / WA) : 1 - EZ.out((t - b) / WB);
       C.look.addScaledVector(right, (before ? 1 : -1) * sgn * dist * 1.7 * k); C.roll += sgn * 0.22 * k; C.fov += 6 * k; FXS.blur = k;
       return C; }
-    if (!whip && Math.abs(t - b) < WH) {         // WHOOSH within a place
-      const u = (t - (b - WH)) / (2 * WH), w = EZ.io(u), pull = Math.sin(Math.PI * u), A = TV(shotCam(ia, t)), B = TV(shotCam(ib, t));
-      const look = A.look.clone().lerp(B.look, w), pos = A.pos.clone().lerp(B.pos, w), dir = pos.clone().sub(look), dist = dir.length();
-      pos.copy(look).addScaledVector(dir, 1 + 0.85 * pull).add(V(0, 0.18 * dist * pull, 0));
-      FXS.zoom = pull; return { pos, look, fov: lerp(A.fov, B.fov, w) + 9 * pull, roll: lerp(A.roll, B.roll, w) + sgn * 0.16 * pull }; } }
+    const mv = MOVE[b.toFixed(2)] || { d: 0.5, via: 'up' };
+    if (!whip && Math.abs(t - b) < mv.d / 2) {   // the camera FLIES on to the next subject (one continuous camera, no cut)
+      const u = (t - (b - mv.d / 2)) / mv.d, w = EZ.io(u), A = TV(shotCam(ia, t)), B = TV(shotCam(ib, t)), gap = A.pos.distanceTo(B.pos);
+      const via = mv.via === 'up' ? A.pos.clone().lerp(B.pos, 0.5).add(V(0, 0.6 + 0.12 * gap, 0)) : mv.via ? mv.via() : A.pos.clone().lerp(B.pos, 0.5);
+      const c = via.clone().multiplyScalar(2).sub(A.pos.clone().add(B.pos).multiplyScalar(0.5));   // control point so the path passes THROUGH 'via'
+      const pos = A.pos.clone().multiplyScalar((1 - w) ** 2).addScaledVector(c, 2 * w * (1 - w)).addScaledVector(B.pos, w * w);
+      const dA = A.look.clone().sub(A.pos), dB = B.look.clone().sub(B.pos), dl = lerp(dA.length(), dB.length(), w), dir = dA.normalize().lerp(dB.normalize(), w).normalize();   // turn the VIEW direction (never stare at the floor mid-move)
+      FXS.zoom = 0.55 * Math.sin(Math.PI * u); return { pos, look: pos.clone().addScaledVector(dir, dl), fov: lerp(A.fov, B.fov, w) + 4 * Math.sin(Math.PI * u), roll: lerp(A.roll, B.roll, w) + sgn * 0.08 * Math.sin(Math.PI * u) }; } }
   return TV(shotCam(i, t)); }
 const camOf = (i, t) => { const c = camAt(t); return { pos: c.pos.toArray(), look: c.look.toArray(), fov: c.fov, roll: c.roll }; };
 const RAIL = { shots: [{ t0: 0 }] };   // one continuous camera: the renderer never crossfades
