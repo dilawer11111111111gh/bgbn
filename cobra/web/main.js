@@ -13,6 +13,7 @@ import { ENERGY, ONSET } from './energy.js';
 import { buildWorld, HX, canvasTex } from './world.js';
 import { Cobra, makeSnakeCrowd } from './snake.js';
 import { GOVERNOR_O, MAN_O, CLERK_O, TOWN_O, HUNTER_O } from './cast.js';
+import { loadBaked, setBakeGain } from './baked.js';
 export const DURATION = 39.1;
 PAINT.on = true;
 const W = (t, a, b) => t >= a && t < b;
@@ -279,4 +280,4 @@ const look = (t, cpos) => { const inHouse = W(t, 10.84, 14.28) || W(t, 25.10, 28
   if (LAST) { DOF.u.uFocus.value = LAST.pos.distanceTo(LAST.look); DOF.u.uAp.value = LAST.ap ?? 0.01; DOF.enabled = DOF.u.uAp.value > 0.0005 && !window.__noDOF; } };
 makeRenderer({ CINE: SHOTS, camOf, setup, fx: () => {}, look, composer, DURATION, minY: 0.12, dis: 0.4, dissolveZoom: 0, impacts: [] });
 window.__camAt = (f) => { const t = f / 30; let i = 0; while (i < RIDES.length - 1 && t >= RIDES[i + 1]) i++; return { ...camOf(i, t), shot: i }; };
-(async () => { await sky('kloofendal_48d_partly_cloudy_puresky', { env: 0.18 }); build(); await ready(); window.ready = true; })();
+(async () => { await sky('kloofendal_48d_partly_cloudy_puresky', { env: 0.18 }); build(); const nb = new URLSearchParams(location.search).has('nobake') ? 0 : await loadBaked(['square', 'house'], Wd.bakeable); window.__baked = nb; window.__setBakeGain = setBakeGain; await ready(); window.ready = true; })();

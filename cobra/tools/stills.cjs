@@ -7,7 +7,7 @@ const srv=http.createServer((q,s)=>{let p=path.join(root,decodeURIComponent(q.ur
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  const pg=await b.newPage({viewport:{width:400,height:700}});
  pg.on('console',m=>console.log('console:',m.text().slice(0,400)));pg.on('pageerror',e=>console.log('pageerror:',e.message));
- await pg.goto(`http://localhost:${port}/${APP}/web/${PAGE}.html?s=${scale}${process.env.CAM?'&cam='+process.env.CAM:''}`);
+ await pg.goto(`http://localhost:${port}/${APP}/web/${PAGE}.html?s=${scale}${process.env.QX?"&"+process.env.QX:""}${process.env.CAM?'&cam='+process.env.CAM:''}`);
  await pg.waitForFunction('window.ready',null,{timeout:120000});
  for(const f of frames.split(',')){const t0=Date.now();
   try{const id=await pg.evaluate(`window.renderFrame(${f})`);

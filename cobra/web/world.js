@@ -10,7 +10,7 @@ export const canvasTex = cvTex;
 let _s = 11; const rnd = () => { _s = (_s * 16807) % 2147483647; return _s / 2147483647; };
 
 export function buildWorld() {
-  const W = {};
+  const W = {}; const before = new Set(scene.children);
   // ---------------- ground: warm painted cobbles ----------------
   const cob = cvTex(1024, 1024, (g, w, h) => { g.fillStyle = '#b89c7a'; g.fillRect(0, 0, w, h); for (let r = 0; r < 22; r++) for (let c = 0; c < 18; c++) { const x = c * 58 + (r % 2) * 29 + rnd() * 8, y = r * 48 + rnd() * 6, ww = 46 + rnd() * 10, hh = 36 + rnd() * 6;
       const k = 0.85 + rnd() * 0.3; g.fillStyle = `rgb(${Math.round(196 * k)},${Math.round(176 * k)},${Math.round(146 * k)})`; g.beginPath(); g.roundRect(x, y, ww, hh, 14); g.fill(); g.fillStyle = 'rgba(255,255,240,0.22)'; g.beginPath(); g.roundRect(x + 5, y + 4, ww - 14, 9, 5); g.fill();
@@ -120,5 +120,9 @@ export function buildWorld() {
     W.jar = mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.34, 20, 1, true), new THREE.MeshStandardMaterial({ color: 0xcfe8f0, roughness: 0.1, transparent: true, opacity: 0.45, side: THREE.DoubleSide }), 0.1, 1.0, 0); Tb.add(W.jar); Tb.add(mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.04, 20), std(0x8a5a30), 0.1, 1.18, 0)); }
   W.houseLight = new THREE.PointLight(0xffd8a0, 18, 12, 1.6); W.houseLight.position.set(HX + 0.5, 2.8, 0.5); scene.add(W.houseLight);
   W.egg = null;
+  // what Blender may bake (static) vs. what moves / lights / is glass (stays live in three.js)
+  const DYN = new Set(); const addDyn = (o) => o && o.traverse((c) => DYN.add(c));
+  W.doors.forEach((d) => addDyn(d.G)); [W.poster, W.billV, W.billH, W.coin, W.sackDrop, W.book, W.potLid, W.crateLid, W.jar, W.houseLight, ...W.coins, ...W.calPages].forEach(addDyn);
+  W.bakeable = []; for (const o of scene.children) { if (before.has(o)) continue; o.traverse((c) => { if ((c.isMesh && !c.isInstancedMesh) && !DYN.has(c)) W.bakeable.push(c); }); }
   return W;
 }
