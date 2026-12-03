@@ -19,7 +19,7 @@ const W = (t, a, b) => t >= a && t < b;
 const P = (k) => (typeof POSE[k] === 'function' ? POSE[k](Flat2D.T || 0) : POSE[k]);
 const LIP = makeLip(ENERGY); const lip = (t, f) => ({ ...f, mouth: LIP(t), lip: true });
 const bounce = (t, t0, k = 9, d = 3) => (t > t0 ? Math.exp(-(t - t0) * d) * Math.sin((t - t0) * k) : 0);
-const RIDES = [0, 10.84, 14.28, 25.10, 28.90];   // a new place -> soft dissolve; everything inside a ride is one camera
+const RIDES = [0, 10.84, 14.28, 17.72, 20.44, 25.10, 28.90];   // a new place -> soft dissolve; everything inside a ride is one camera
 
 // =================== CAST ===================
 installActing();
@@ -189,7 +189,7 @@ function setup(t, camPos) {
 const vv = (x, t) => (typeof x === 'function' ? x(t) : x.clone());
 const B = (t0, pos, look, o = {}) => ({ t0, pos, look, fov: 40, d: 0.4, ap: 0.010, ...o });
 const RIDE = [
-  [B(0, (t) => V(0, 13 - 7 * sstep(0, 0.95, t), 15 - 6 * sstep(0, 0.95, t)), V(0, 1, -1), { fov: 52, ap: 0.003 }),
+  [B(0, (t) => V(0, 12.5 - 6.5 * sstep(0, 0.95, t), 9.5 - 3 * sstep(0, 0.95, t)), V(0, 1, -1.5), { fov: 52, ap: 0.003 }),
    B(0.95, V(-1.6, 1.45, 5.4), V(-1.65, 1.15, 1.15), { fov: 46, d: 0.35 }),
    B(1.94, V(1.0, 3.95, -4.5), head(GOV, -0.2), { fov: 36, d: 0.45, via: 'up', ap: 0.012 }),
    B(2.5, V(0.15, 3.3, -4.3), V(0.0, 3.2, -7.93), { fov: 46, d: 0.3, ap: 0.008 }),
@@ -203,13 +203,14 @@ const RIDE = [
    B(9.98, (t) => hand(MAN)().lerp(head(MAN, -0.1)(), 0.5).add(V(0.85, 0.05, 1.35)), (t) => hand(MAN)().lerp(head(MAN, -0.1)(), 0.5), { fov: 36, d: 0.3, ap: 0.014 })],
   [B(10.84, (t) => V(HX + 1.6, 2.0, 4.2).lerp(V(HX + 1.2, 1.8, 3.6), sstep(10.84, 12.2, t)), V(HX + 0.4, 0.7, -1.2), { fov: 48, ap: 0.006 }),
    B(12.2, V(HX - 1.55, 0.3, -1.5), V(HX - 2.1, 0.18, -3.3), { fov: 46, d: 0.4, ap: 0.012 }),
-   B(12.86, V(HX + 1.55, 1.55, -1.4), V(HX + 2.5, 1.15, -3.85), { fov: 40, d: 0.35 }),
-   B(13.44, V(HX - 1.9, 0.75, 4.4), V(HX - 3.0, 0.4, 3.25), { fov: 42, d: 0.35 })],
+   B(12.86, V(HX + 1.55, 1.55, -1.4), V(HX + 2.5, 1.15, -3.85), { fov: 40, d: 0.35, via: V(HX - 0.2, 1.9, 0.4) }),
+   B(13.44, V(HX - 1.9, 0.75, 4.4), V(HX - 3.0, 0.4, 3.25), { fov: 42, d: 0.26, via: V(HX - 0.4, 1.4, 2.6) })],
   [B(14.28, V(3.5, 1.65, -3.1), V(2.3, 1.55, -5.7), { fov: 36 }),
    B(14.96, V(1.95, 1.6, -2.0), V(0.25, 1.15, -4.6), { fov: 40, d: 0.35 }),
    B(16.56, (t) => V(2.6, 1.9, -0.5).lerp(V(3.8, 2.4, 4.5), sstep(16.56, 17.6, t)), V(0.2, 1.2, -1.5), { fov: 44, d: 0.3, ap: 0.006 }),
-   B(17.72, (t) => { const u = sstep(17.72, 19.6, t); return V(4, 7, 7).multiplyScalar((1 - u) ** 2).addScaledVector(V(2, 22, 21), 2 * u * (1 - u)).addScaledVector(V(-3, 2.8, 22.2), u * u); }, (t) => V(1, 2, 8).lerp(V(3.5, 0.9, 25.5), sstep(17.72, 19.6, t)), { fov: 56, d: 0.45, ap: 0.002 }),
-   B(20.44, V(1.9, 4.6, -4.9), V(0.4, 3.6, -8.2), { fov: 46, d: 0.55, via: 'up', ap: 0.005 }),
+],
+  [B(17.72, (t) => V(-4.2, 1.3, 21.7).lerp(V(-2.6, 3.6, 22.6), sstep(17.72, 20.44, t)), (t) => V(2.5, 0.7, 25.2).lerp(V(4.2, 0.6, 25.8), sstep(17.72, 20.44, t)), { fov: 50, ap: 0.006 })],
+  [B(20.44, V(1.9, 4.6, -4.9), V(0.4, 3.6, -8.2), { fov: 46, ap: 0.005 }),
    B(21.84, (t) => head(GOV)().add(V(0.35, -0.15, 2.3)), head(GOV, -0.1), { fov: 36, d: 0.3, ap: 0.014 }),
    B(23.8, V(0.45, 3.75, -4.5), V(0.2, 3.5, -8.1), { fov: 42, d: 0.35, ap: 0.008 })],
   [B(25.10, (t) => V(HX + 0.6, 2.4, 4.6).lerp(V(HX + 0.4, 1.9, 3.4), sstep(25.1, 26.4, t)), V(HX, 0.9, -0.6), { fov: 50, ap: 0.005 }),
