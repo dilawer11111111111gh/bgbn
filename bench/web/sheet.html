@@ -1,0 +1,15 @@
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../../web/vendor/three.module.js"}}</script></head><body style="margin:0;background:#c8b89a"><canvas id="c" width="2800" height="1300"></canvas><script type="module">
+import { Rig2 } from '../../web/rig2.js';
+const A = new Rig2({ coat: '#8a2a1a', mustache: true }), D = new Rig2({ coat: '#1e4a8a', plume: '#f6f2ea', hatCol: '#b8bec8' });
+const c = document.getElementById('c').getContext('2d');
+const poses = [
+  [A, { yaw: 0, face: { eye: 'open', mouth: 'line', brow: -0.5 } }],
+  [A, { yaw: 0.55, lean: 6, aN: [140, -30], face: { eye: 'half', mouth: 'teeth', brow: -1 } }],
+  [A, { yaw: 1, prop: 'sword', aN: [100, -10], lean: 12, face: { eye: 'wide', mouth: 'o', brow: 1, shock: true } }],
+  [A, { yaw: 1, rot: -45, aN: [160, 0], aF: [150, 0], face: { eye: 'x', mouth: 'scream', mo: 1 } }],
+  [D, { yaw: 0.9, dir: -1, prop: 'sword', aN: [85, 10], lean: 14, face: { eye: 'happy', mouth: 'smirk' } }],
+  [D, { yaw: 0.3, crouch: 0.6, aN: [120, -60], aF: [60, -40], face: { eye: 'cross', mouth: 'wavy', sweat: 1 } }],
+];
+poses.forEach(([r, p], i) => { const cv = r.draw(p); c.drawImage(cv, i * 466 - 50, 0, 560, 520); });
+window.ready = true;
+</script></body></html>
