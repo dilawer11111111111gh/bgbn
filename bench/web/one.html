@@ -1,11 +1,11 @@
-<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../../web/vendor/three.module.js"}}</script></head><body style="margin:0;background:#9ab8d8"><canvas id="c" width="2400" height="1300"></canvas><script type="module">
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../../web/vendor/three.module.js"}}</script></head><body style="margin:0;background:#a8c4dc"><canvas id="c" width="2400" height="1300"></canvas><script type="module">
 import { Rig2 } from '../../web/rig2.js';
-const K = new Rig2({ coat: '#c42a26', outfit: 'robe', coat2: 'rgba(255,255,255,0.0)', hat: null, beard: null, noBelt: true });
-const S = new Rig2({ coat: '#c47a2a', coat2: '#d8913a', outfit: 'apron', hat: null, mustache: true });
-const A = new Rig2({ coat: '#9a2a1e', mustache: true });
+const K = new Rig2({ coat: '#2a6a5a', outfit: 'robe', hat: null, noBelt: true });
+const S = new Rig2({ coat: '#5a4a6a', coat2: '#8a6a3a', outfit: 'apron', hat: null, mustache: true, belt: '#3a2418' });
+const A = new Rig2({ coat: '#9a2a1e', plate: '#9aa0aa', mustache: true });
 const c = document.getElementById('c').getContext('2d');
-c.drawImage(K.draw({ yaw: 0.6, aN: [70, 30], face: { eye: 'dot', mouth: 'grin', brow: -0.4 } }), -450, 0);
-c.drawImage(S.draw({ yaw: 0.3, dir: -1, aN: [30, -60], aF: [30, -60], face: { eye: 'wide', look: [0.5, 0.3], mouth: 'line', brow: 0.6 } }), 250, 0);
-c.drawImage(A.draw({ yaw: 0.5, face: { eye: 'dot', mouth: 'smirk', brow: 0 } }), 1000, 0);
+c.drawImage(K.draw({ yaw: 0.6, aN: [70, 30], face: { eye: 'lid', mouth: 'grin', brow: -0.3 } }), -450, 0);
+c.drawImage(S.draw({ yaw: 0.3, dir: -1, aN: [30, -60], aF: [30, -60], face: { eye: 'wide', look: [0.5, 0.3], mouth: 'o', mo: 0.3, brow: 0.8 } }), 250, 0);
+c.drawImage(A.draw({ yaw: 0.5, aN: [120, -40], face: { eye: 'angry', mouth: 'teeth', brow: -0.8 } }), 1000, 0);
 window.ready = true;
 </script></body></html>

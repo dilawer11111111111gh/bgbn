@@ -87,9 +87,12 @@ export class Rig2 {
     else { g.fillStyle = o.plate || '#9aa0aa'; g.beginPath(); g.roundRect(-wb, -TH + wb * 0.5, wb * 2, 46, 10); g.fill(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke();
       g.fillStyle = o.coat2 || 'rgba(255,255,255,0.12)'; g.fillRect(-wb * 0.35 + fx, -TH + wb * 0.5 + 46, wb * 0.7, TH); }
     { const sh = g.createLinearGradient(-wb, 0, wb, 0); sh.addColorStop(0, 'rgba(255,255,255,0.2)'); sh.addColorStop(0.35, 'rgba(255,255,255,0.04)'); sh.addColorStop(0.7, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(30,10,10,0.35)'); g.fillStyle = sh; g.fillRect(-wb - 4, -TH - 4, wb * 2 + 8, TH + 20); }
+    { g.fillStyle = 'rgba(20,8,8,0.22)'; g.beginPath(); g.moveTo(wh * 0.38, 0); g.bezierCurveTo(wh * 0.55, -TH * 0.4, wt * 0.6, -TH * 0.75, wt * 0.45, -TH + 10); g.lineTo(wt + 20, -TH); g.lineTo(wh + 20, 0); g.closePath(); g.fill();   // painted shadow side
+      g.strokeStyle = 'rgba(255,255,255,0.28)'; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(-wt * 0.72, -TH + wt * 0.9); g.bezierCurveTo(-wt * 0.8, -TH * 0.7, -wh * 0.8, -TH * 0.4, -wh * 0.82, -TH * 0.14); g.stroke();   // rim light
+      g.strokeStyle = 'rgba(30,10,10,0.35)'; g.lineWidth = 4; for (const fx2 of [-0.5, -0.05, 0.42]) { g.beginPath(); g.moveTo(wh * fx2, -6); g.quadraticCurveTo(wh * fx2 + 8, -TH * 0.15, wh * fx2 - 2, -TH * 0.28); g.stroke(); } }   // cloth folds at the hem
     g.fillStyle = g.createPattern(grain(), 'repeat'); g.globalAlpha = 0.5; g.fillRect(-wh - 4, -TH - 4, wh * 2 + 8, TH + 20); g.globalAlpha = 1;
     g.restore(); if (o.noBelt) {} else g.fillStyle = o.belt; g.strokeStyle = INK; g.lineWidth = 3.5; g.beginPath(); g.roundRect(-wb, -TH * 0.32, wb * 2, 14, 3); g.fill(); g.stroke();
-    g.lineWidth = 7; cap(); g.stroke();
+    g.lineWidth = 7; cap(); g.stroke(); g.save(); g.translate(1.6, 1.2); g.lineWidth = 3; g.globalAlpha = 0.55; cap(); g.stroke(); g.restore();
     g.restore();
     leg(kN, fN, false);
     // ---- head
@@ -104,7 +107,7 @@ export class Rig2 {
   head(g, p, r, dir, yaw) {
     const o = this.o, f = p.face; const rx = r, ry = r * 1.02;
     g.fillStyle = o.skin; g.strokeStyle = INK; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
-    g.save(); g.clip(); const sh = g.createRadialGradient(-rx * 0.35, -ry * 0.4, r * 0.1, 0, 0, r * 1.15); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.62, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(120,125,140,0.22)'); g.fillStyle = sh; g.fillRect(-r * 2, -r * 2, r * 4, r * 4); g.restore(); g.lineWidth = 7.5; g.stroke();
+    g.save(); g.clip(); const sh = g.createRadialGradient(-rx * 0.35, -ry * 0.4, r * 0.1, 0, 0, r * 1.15); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.62, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(120,125,140,0.22)'); g.fillStyle = sh; g.fillRect(-r * 2, -r * 2, r * 4, r * 4); g.restore(); g.lineWidth = 7.5; g.stroke(); g.save(); g.lineWidth = 3; g.globalAlpha = 0.5; g.beginPath(); g.ellipse(1.8, 1.4, rx, ry, 0, 0.4, 2.8); g.stroke(); g.restore();
     // features sit toward the facing side (3/4 look even at yaw 0.85, never a hard profile)
     const off = dir * rx * 0.3 * yaw, sp = rx * 0.27 * (1 - yaw * 0.2), ey = -ry * 0.04, look = f.look || [0, 0], E = f.eye || 'dot';
     const eyes = [off - sp, off + sp * 0.9];
@@ -115,6 +118,8 @@ export class Rig2 {
       if (E === 'spiral') { g.lineWidth = 3.5; g.beginPath(); for (let k = 0; k <= 26; k++) { const a = k * 0.62 + (p.t || 0) * 12, rr2 = k * 0.55; g.lineTo(ex + Math.cos(a) * rr2, ey + Math.sin(a) * rr2); } g.stroke(); continue; }
       if (E === 'wide' || E === 'cross') { const rr = 19; g.fillStyle = '#fffdf6'; g.beginPath(); g.ellipse(ex, ey, rr, rr * 1.08, 0, 0, 7); g.fill(); g.stroke();
         let lx = look[0] * 6 * dir, ly = look[1] * 6; if (E === 'cross') { lx = (i === 0 ? 7 : -7); ly = 2; } g.fillStyle = INK; g.beginPath(); g.arc(ex + lx, ey + ly, 6.5, 0, 7); g.fill(); continue; }
+      if (E === 'angry') { g.save(); g.translate(ex, ey + 4); g.rotate(i === 0 ? 0.35 : -0.35); g.beginPath(); g.ellipse(0, 0, 12, 6.5, 0, 0, 7); g.fill(); g.restore(); continue; }
+      if (E === 'sad') { g.beginPath(); g.ellipse(ex, ey + 3, 7, 8.5, 0, 0, 7); g.fill(); continue; }
       if (E === 'tiny') { g.beginPath(); g.arc(ex, ey, 4, 0, 7); g.fill(); continue; }
       if (E === 'half' || E === 'lid') {   // smug / sly: a lid line over a small pupil
         g.beginPath(); g.ellipse(ex + look[0] * 4 * dir, ey + 3, 6.5, 6.5, 0, 0, 7); g.fill(); g.lineWidth = 5.5; g.beginPath(); g.moveTo(ex - 15, ey - 3); g.quadraticCurveTo(ex, ey - 9, ex + 15, ey - 2); g.stroke(); continue; }
