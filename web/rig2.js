@@ -9,7 +9,7 @@
 export const INK = '#2a1810';
 const R = (d) => (d * Math.PI) / 180;
 export const CW = 1400, CH = 1300, GROUND = 1180;
-const P = { HEAD: 92, NECK: -18, TORSO: 330, TW: 176, UA: 120, FA: 112, TH: 112, SH: 112, HAND: 7 };
+const P = { HEAD: 102, NECK: -26, TORSO: 350, TW: 214, UA: 125, FA: 118, TH: 72, SH: 72, HAND: 6 };
 // paper-grain texture shared by heads and clothes (the reference's soft printed look)
 let GRAIN = null; const grain = () => { if (GRAIN) return GRAIN; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const im = g.createImageData(256, 256); let s = 7;
   for (let i = 0; i < im.data.length; i += 4) { s = (s * 16807) % 2147483647; const v = (s / 2147483647); const a = v < 0.5 ? 0 : 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = a; im.data[i + 3] = Math.round(14 + 22 * Math.abs(v - 0.5)); } g.putImageData(im, 0, 0); GRAIN = c; return c; };
@@ -38,7 +38,7 @@ export const DEFAULT_POSE = { dir: 1, yaw: 0.85, rot: 0, pivot: 'feet', x: 0, y:
 
 export class Rig2 {
   constructor(o = {}) {
-    this.o = { skin: '#fbeee0', coat: '#8a2a1a', coat2: null, trim: '#2a2a32', belt: '#3a2418', hat: 'helmet', hatCol: '#8a8f9a', plume: null, hair: '#3a2418', mustache: false, beard: null, plate: '#8a909c', sword: '#d8dde4', scale: 1, ...o };
+    this.o = { skin: '#f8f8f6', coat: '#8a2a1a', coat2: null, trim: '#2a2a32', belt: '#3a2418', hat: 'helmet', hatCol: '#8a8f9a', plume: null, hair: '#3a2418', mustache: false, beard: null, plate: '#8a909c', sword: '#d8dde4', scale: 1, ...o };
     this.cv = document.createElement('canvas'); this.cv.width = CW; this.cv.height = CH; this.g = this.cv.getContext('2d');
   }
   // world helpers for the scene: where is a body point (canvas px) after the last draw?
@@ -66,7 +66,7 @@ export class Rig2 {
     // ---- spine / torso
     const lean = p.lean, chestA = lean + p.bend * 0.5; const sp = dv(180 + lean); const chest = [hip[0] + sp[0] * P.TORSO + dir * p.bend * 0.6, hip[1] + sp[1] * P.TORSO];
     const tw = P.TW * (1 - 0.32 * yaw);
-    const shoulder = (side) => [chest[0] + (side * tw * 0.4 * (1 - yaw)) + dir * yaw * (side > 0 ? 6 : -4), chest[1] + 62];
+    const shoulder = (side) => [chest[0] + side * tw * 0.36 * (1 - 0.6 * yaw) + dir * yaw * (side > 0 ? 4 : -2), chest[1] + 92];
     const arm = (A, side, far, isProp) => { const s = shoulder(side); const e = dv(lean + A[0]); const el = [s[0] + e[0] * P.UA, s[1] + e[1] * P.UA]; const h2 = dv(lean + A[0] + A[1]); const hd = [el[0] + h2[0] * P.FA, el[1] + h2[1] * P.FA];
       g.strokeStyle = far ? '#4a3428' : INK; g.lineWidth = 11; g.beginPath(); g.moveTo(s[0], s[1]); g.quadraticCurveTo(2 * el[0] - (s[0] + hd[0]) / 2, 2 * el[1] - (s[1] + hd[1]) / 2, hd[0], hd[1]); g.stroke();
       if (isProp && p.prop === 'sword') { const a = lean + A[0] + A[1] + p.propAng; const v = dv(a); g.save(); g.translate(hd[0], hd[1]); g.rotate(Math.atan2(v[0], -v[1]));
@@ -78,7 +78,7 @@ export class Rig2 {
     arm(p.aF, -1, true, false); leg(kF, fF, true);
     // torso: a tall rounded CAPSULE (reference body) + the outfit; flat colour, soft side shade, paper grain, thin ink
     g.save(); g.translate(hip[0], hip[1]); g.rotate(R(-lean * dir)); const TH = P.TORSO, wb = tw * 0.5;
-    const cap = () => { g.beginPath(); g.moveTo(-wb, -wb * 0.9); g.lineTo(-wb, -TH + wb); g.arc(0, -TH + wb, wb, Math.PI, 0); g.lineTo(wb, -wb * 0.9); g.quadraticCurveTo(wb, 6, 0, 8); g.quadraticCurveTo(-wb, 6, -wb, -wb * 0.9); g.closePath(); };
+    const wt = wb * 0.84, wh = wb * 1.02; const cap = () => { g.beginPath(); g.moveTo(-wh, -4); g.bezierCurveTo(-wh * 1.02, -TH * 0.4, -wt * 1.02, -TH * 0.75, -wt, -TH + wt * 0.85); g.bezierCurveTo(-wt * 0.98, -TH - 4, wt * 0.98, -TH - 4, wt, -TH + wt * 0.85); g.bezierCurveTo(wt * 1.02, -TH * 0.75, wh * 1.02, -TH * 0.4, wh, -4); g.quadraticCurveTo(0, 10, -wh, -4); g.closePath(); };
     cap(); g.fillStyle = o.coat; g.fill(); g.save(); cap(); g.clip();
     const fx = dir * yaw * wb * 0.25;
     if (o.outfit === 'apron') { g.fillStyle = o.coat2 || '#c87a2e'; g.beginPath(); g.roundRect(-wb * 0.78 + fx, -TH * 0.68, wb * 1.56, TH * 0.72, 18); g.fill(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke();
@@ -86,15 +86,15 @@ export class Rig2 {
     else if (o.outfit === 'robe') { g.fillStyle = o.coat2 || 'rgba(0,0,0,0.12)'; g.fillRect(-6 + fx, -TH, 12, TH + 20); g.strokeStyle = 'rgba(0,0,0,0.25)'; g.lineWidth = 3; g.beginPath(); g.moveTo(fx, -TH + 40); g.lineTo(fx, 0); g.stroke(); }
     else { g.fillStyle = o.plate || '#9aa0aa'; g.beginPath(); g.roundRect(-wb, -TH + wb * 0.5, wb * 2, 46, 10); g.fill(); g.strokeStyle = INK; g.lineWidth = 4; g.stroke();
       g.fillStyle = o.coat2 || 'rgba(255,255,255,0.12)'; g.fillRect(-wb * 0.35 + fx, -TH + wb * 0.5 + 46, wb * 0.7, TH); }
-    { const sh = g.createLinearGradient(-wb, 0, wb, 0); sh.addColorStop(0, 'rgba(255,255,255,0.14)'); sh.addColorStop(0.5, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(30,10,10,0.28)'); g.fillStyle = sh; g.fillRect(-wb - 4, -TH - 4, wb * 2 + 8, TH + 20); }
-    g.fillStyle = g.createPattern(grain(), 'repeat'); g.fillRect(-wb - 4, -TH - 4, wb * 2 + 8, TH + 20);
-    g.restore(); g.fillStyle = o.belt; g.strokeStyle = INK; g.lineWidth = 3.5; g.beginPath(); g.roundRect(-wb, -TH * 0.32, wb * 2, 14, 3); g.fill(); g.stroke();
-    g.lineWidth = 5; cap(); g.stroke();
+    { const sh = g.createLinearGradient(-wb, 0, wb, 0); sh.addColorStop(0, 'rgba(255,255,255,0.2)'); sh.addColorStop(0.35, 'rgba(255,255,255,0.04)'); sh.addColorStop(0.7, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(30,10,10,0.35)'); g.fillStyle = sh; g.fillRect(-wb - 4, -TH - 4, wb * 2 + 8, TH + 20); }
+    g.fillStyle = g.createPattern(grain(), 'repeat'); g.globalAlpha = 0.5; g.fillRect(-wh - 4, -TH - 4, wh * 2 + 8, TH + 20); g.globalAlpha = 1;
+    g.restore(); if (o.noBelt) {} else g.fillStyle = o.belt; g.strokeStyle = INK; g.lineWidth = 3.5; g.beginPath(); g.roundRect(-wb, -TH * 0.32, wb * 2, 14, 3); g.fill(); g.stroke();
+    g.lineWidth = 7; cap(); g.stroke();
     g.restore();
     leg(kN, fN, false);
     // ---- head
     const nk = dv(180 + lean + p.headTilt * 0.4); const neck = [chest[0] + nk[0] * P.NECK, chest[1] + nk[1] * P.NECK];
-    const ha = lean + p.headTilt; const hv = dv(180 + ha); const r = P.HEAD; const hc = [neck[0] + hv[0] * r * 0.72 + dir * p.headLag, neck[1] + hv[1] * r * 0.9 + p.headNod];
+    const ha = lean + p.headTilt; const hv = dv(180 + ha); const r = P.HEAD; const hc = [neck[0] + hv[0] * r * 0.82 + dir * p.headLag, neck[1] + hv[1] * r * 0.9 + p.headNod];
     g.save(); g.translate(hc[0], hc[1]); g.rotate(R(-ha * dir)); this.head(g, p, r, dir, yaw); g.restore();
     armGhost(prev ? prev.aN : p.aN, p.aN, 1);
     this.hand = arm(p.aN, 1, false, true);
@@ -104,10 +104,9 @@ export class Rig2 {
   head(g, p, r, dir, yaw) {
     const o = this.o, f = p.face; const rx = r, ry = r * 1.02;
     g.fillStyle = o.skin; g.strokeStyle = INK; g.beginPath(); g.ellipse(0, 0, rx, ry, 0, 0, 7); g.fill();
-    g.save(); g.clip(); const sh = g.createRadialGradient(-rx * 0.35, -ry * 0.4, r * 0.1, 0, 0, r * 1.15); sh.addColorStop(0, 'rgba(255,255,255,0.3)'); sh.addColorStop(0.6, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(150,110,70,0.3)'); g.fillStyle = sh; g.fillRect(-r * 2, -r * 2, r * 4, r * 4);
-    g.fillStyle = g.createPattern(grain(), 'repeat'); g.fillRect(-r * 2, -r * 2, r * 4, r * 4); g.restore(); g.lineWidth = 5.5; g.stroke();
+    g.save(); g.clip(); const sh = g.createRadialGradient(-rx * 0.35, -ry * 0.4, r * 0.1, 0, 0, r * 1.15); sh.addColorStop(0, 'rgba(255,255,255,0)'); sh.addColorStop(0.62, 'rgba(255,255,255,0)'); sh.addColorStop(1, 'rgba(120,125,140,0.22)'); g.fillStyle = sh; g.fillRect(-r * 2, -r * 2, r * 4, r * 4); g.restore(); g.lineWidth = 7.5; g.stroke();
     // features sit toward the facing side (3/4 look even at yaw 0.85, never a hard profile)
-    const off = dir * rx * 0.34 * yaw, sp = rx * 0.3 * (1 - yaw * 0.25), ey = -ry * 0.12, look = f.look || [0, 0], E = f.eye || 'dot';
+    const off = dir * rx * 0.3 * yaw, sp = rx * 0.27 * (1 - yaw * 0.2), ey = -ry * 0.04, look = f.look || [0, 0], E = f.eye || 'dot';
     const eyes = [off - sp, off + sp * 0.9];
     for (const [i, ex] of eyes.entries()) { g.strokeStyle = INK; g.fillStyle = INK; g.lineWidth = 5;
       if (E === 'closed') { g.beginPath(); g.moveTo(ex - 13, ey + 2); g.quadraticCurveTo(ex, ey + 9, ex + 13, ey + 2); g.stroke(); continue; }
@@ -119,10 +118,10 @@ export class Rig2 {
       if (E === 'tiny') { g.beginPath(); g.arc(ex, ey, 4, 0, 7); g.fill(); continue; }
       if (E === 'half' || E === 'lid') {   // smug / sly: a lid line over a small pupil
         g.beginPath(); g.ellipse(ex + look[0] * 4 * dir, ey + 3, 6.5, 6.5, 0, 0, 7); g.fill(); g.lineWidth = 5.5; g.beginPath(); g.moveTo(ex - 15, ey - 3); g.quadraticCurveTo(ex, ey - 9, ex + 15, ey - 2); g.stroke(); continue; }
-      g.beginPath(); g.ellipse(ex + look[0] * 3 * dir, ey + look[1] * 3, 6.5, 8, 0, 0, 7); g.fill(); }   // default: dot eyes
-    const b = f.brow || 0; g.strokeStyle = INK; g.lineWidth = 4.5; for (const [i, ex] of eyes.entries()) { const s2 = i === 0 ? -1 : 1, by = ey - 26 - b * 8; g.beginPath(); g.moveTo(ex - 13, by + s2 * b * 5 * (b < 0 ? -1.4 : 1)); g.lineTo(ex + 13, by - s2 * b * 5 * (b < 0 ? -1.4 : 1)); g.stroke(); }
+      g.save(); g.translate(ex + look[0] * 3 * dir, ey + 2 + look[1] * 3); g.rotate((i === 0 ? 0.12 : -0.12)); g.beginPath(); g.ellipse(0, 0, 11, 7.5, 0, 0, 7); g.fill(); g.restore(); }   // default: black almond eyes
+    const b = (f.brow || 0) - 0.35; g.strokeStyle = INK; g.lineWidth = 6; for (const [i, ex] of eyes.entries()) { const s2 = i === 0 ? -1 : 1, by = ey - 26 - b * 8; g.beginPath(); g.moveTo(ex - 13, by + s2 * b * 5 * (b < 0 ? -1.4 : 1)); g.lineTo(ex + 13, by - s2 * b * 5 * (b < 0 ? -1.4 : 1)); g.stroke(); }
     // mustache / beard
-    const mx = dir * rx * 0.34 * yaw, my = ry * 0.32;
+    const mx = dir * rx * 0.3 * yaw, my = ry * 0.36;
     if (o.beard) { g.fillStyle = o.beard; g.beginPath(); g.moveTo(-rx * 0.8, 20); g.quadraticCurveTo(mx, ry * 1.35, rx * 0.8, 20); g.quadraticCurveTo(mx, ry * 0.8, -rx * 0.8, 20); g.fill(); }
     // mouth
     const M = f.mouth || 'line', mo = f.mo ?? 0.5, mw = 26, mY = my + 14; g.strokeStyle = INK; g.lineWidth = 6; g.fillStyle = '#6a1a14';

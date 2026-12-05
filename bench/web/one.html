@@ -1,9 +1,11 @@
-<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../../web/vendor/three.module.js"}}</script></head><body style="margin:0;background:#d8c8a8"><canvas id="c" width="2400" height="1300"></canvas><script type="module">
+<!doctype html><html><head><meta charset="utf-8"><script type="importmap">{"imports":{"three":"../../web/vendor/three.module.js"}}</script></head><body style="margin:0;background:#9ab8d8"><canvas id="c" width="2400" height="1300"></canvas><script type="module">
 import { Rig2 } from '../../web/rig2.js';
-const A = new Rig2({ coat: '#9a2a1e', mustache: true }), D = new Rig2({ coat: '#1e6a6a', plume: '#f6f2ea', hatCol: '#b8bec8' }), S = new Rig2({ coat: '#7a4a22', coat2: '#c8822e', outfit: 'apron', hat: null, mustache: true });
+const K = new Rig2({ coat: '#c42a26', outfit: 'robe', coat2: 'rgba(255,255,255,0.0)', hat: null, beard: null, noBelt: true });
+const S = new Rig2({ coat: '#c47a2a', coat2: '#d8913a', outfit: 'apron', hat: null, mustache: true });
+const A = new Rig2({ coat: '#9a2a1e', mustache: true });
 const c = document.getElementById('c').getContext('2d');
-c.drawImage(A.draw({ yaw: 0.3, face: { eye: 'dot', look: [0.2, 0.1], mouth: 'line', brow: 0.4 } }), -450, 0);
-c.drawImage(D.draw({ yaw: 0.8, dir: -1, prop: 'sword', aN: [80, 10], face: { eye: 'lid', mouth: 'smirk', brow: 0.3 } }), 250, 0);
-c.drawImage(S.draw({ yaw: 0.2, aN: [40, -110], aF: [40, -110], face: { eye: 'happy', mouth: 'grin', brow: 0.4 } }), 1000, 0);
+c.drawImage(K.draw({ yaw: 0.6, aN: [70, 30], face: { eye: 'dot', mouth: 'grin', brow: -0.4 } }), -450, 0);
+c.drawImage(S.draw({ yaw: 0.3, dir: -1, aN: [30, -60], aF: [30, -60], face: { eye: 'wide', look: [0.5, 0.3], mouth: 'line', brow: 0.6 } }), 250, 0);
+c.drawImage(A.draw({ yaw: 0.5, face: { eye: 'dot', mouth: 'smirk', brow: 0 } }), 1000, 0);
 window.ready = true;
 </script></body></html>
