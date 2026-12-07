@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#c8d4e0"><canvas id="c" width="2400" height="1300"></canvas><script type="module">
+import { SpriteRig } from '../../web/srig.js';
+const meta = await (await fetch('../../assets/cast/cast.json')).json();
+const c = document.getElementById('c').getContext('2d');
+const K = await SpriteRig.load(meta, 'king'), V = await SpriteRig.load(meta, 'vizier'), T = await SpriteRig.load(meta, 'tinker'), F = await SpriteRig.load(meta, 'farmer');
+c.drawImage(K.draw({}), -250, 0, 1000, 1300);
+c.drawImage(K.draw({ armR: [160, 20], armL: [40, -120], lean: -6, headTilt: 8, face: { eye: 'lid', mouth: 'smirk', brow: 0.6 } }), 300, 0);
+c.drawImage(V.draw({ armL: [150, -25], armR: [150, 25], hop: 40, face: { eye: 'happy', mouth: 'grin', brow: 0.5 } }), 850, 0);
+c.drawImage(T.draw({ armL: [110, -80], armR: [110, 80], lean: -10, face: { eye: 'wide', mouth: 'o', mo: 0.7, brow: 1 } }), 1350, 0);
+c.drawImage(F.draw({ dir: -1, armR: [60, -100], crouch: 0.4, face: { eye: 'dot', mouth: 'teeth', brow: -1 } }), 1800, 0);
+window.ready = true;
+</script></body></html>

@@ -1,0 +1,470 @@
+{
+ "king": {
+  "head": {
+   "file": "king_head.png",
+   "x0": 354,
+   "y0": 78,
+   "cx": 512.0,
+   "cy": 259.0,
+   "r": 146.0
+  },
+  "body": {
+   "file": "king_body.png",
+   "x0": 408,
+   "y0": 400,
+   "top": 406,
+   "bot": 649,
+   "left": 414,
+   "right": 609
+  },
+  "shoulderL": [
+   441,
+   449
+  ],
+  "shoulderR": [
+   584,
+   449
+  ],
+  "hipL": [
+   484,
+   631
+  ],
+  "hipR": [
+   538,
+   631
+  ],
+  "feet": 977,
+  "lw": 18,
+  "ink": "#2f1f29",
+  "skin": "#fcf4f0"
+ },
+ "vizier": {
+  "head": {
+   "file": "vizier_head.png",
+   "x0": 863,
+   "y0": 76,
+   "cx": 1010.5,
+   "cy": 261.0,
+   "r": 138.5
+  },
+  "body": {
+   "file": "vizier_body.png",
+   "x0": 900,
+   "y0": 393,
+   "top": 399,
+   "bot": 649,
+   "left": 906,
+   "right": 1105
+  },
+  "shoulderL": [
+   937,
+   444
+  ],
+  "shoulderR": [
+   1076,
+   444
+  ],
+  "hipL": [
+   977,
+   631
+  ],
+  "hipR": [
+   1033,
+   631
+  ],
+  "feet": 973,
+  "lw": 18,
+  "ink": "#2f202a",
+  "skin": "#fdf3f0"
+ },
+ "farmer": {
+  "head": {
+   "file": "farmer_head.png",
+   "x0": 332,
+   "y0": 36,
+   "cx": 479.5,
+   "cy": 238.0,
+   "r": 137.5
+  },
+  "body": {
+   "file": "farmer_body.png",
+   "x0": 374,
+   "y0": 389,
+   "top": 395,
+   "bot": 609,
+   "left": 380,
+   "right": 577
+  },
+  "shoulderL": [
+   439,
+   433
+  ],
+  "shoulderR": [
+   540,
+   433
+  ],
+  "hipL": [
+   450,
+   593
+  ],
+  "hipR": [
+   506,
+   593
+  ],
+  "feet": 975,
+  "lw": 16,
+  "ink": "#2a1723",
+  "skin": "#fef4f1"
+ },
+ "sheriff": {
+  "head": {
+   "file": "sheriff_head.png",
+   "x0": 910,
+   "y0": 46,
+   "cx": 1054.0,
+   "cy": 247.0,
+   "r": 134.0
+  },
+  "body": {
+   "file": "sheriff_body.png",
+   "x0": 932,
+   "y0": 364,
+   "top": 370,
+   "bot": 605,
+   "left": 938,
+   "right": 1145
+  },
+  "shoulderL": [
+   967,
+   412
+  ],
+  "shoulderR": [
+   1121,
+   412
+  ],
+  "hipL": [
+   1012,
+   589
+  ],
+  "hipR": [
+   1070,
+   589
+  ],
+  "feet": 978,
+  "lw": 16,
+  "ink": "#291622",
+  "skin": "#fef4f1"
+ },
+ "ranger": {
+  "head": {
+   "file": "ranger_head.png",
+   "x0": 321,
+   "y0": 54,
+   "cx": 478.5,
+   "cy": 261.0,
+   "r": 135.5
+  },
+  "body": {
+   "file": "ranger_body.png",
+   "x0": 369,
+   "y0": 387,
+   "top": 393,
+   "bot": 597,
+   "left": 375,
+   "right": 572
+  },
+  "shoulderL": [
+   403,
+   429
+  ],
+  "shoulderR": [
+   545,
+   429
+  ],
+  "hipL": [
+   445,
+   579
+  ],
+  "hipR": [
+   501,
+   579
+  ],
+  "feet": 969,
+  "lw": 18,
+  "ink": "#2d1d28",
+  "skin": "#fef2f2"
+ },
+ "medic": {
+  "head": {
+   "file": "medic_head.png",
+   "x0": 891,
+   "y0": 54,
+   "cx": 1041.0,
+   "cy": 260.0,
+   "r": 137.5
+  },
+  "body": {
+   "file": "medic_body.png",
+   "x0": 932,
+   "y0": 389,
+   "top": 395,
+   "bot": 597,
+   "left": 938,
+   "right": 1141
+  },
+  "shoulderL": [
+   968,
+   431
+  ],
+  "shoulderR": [
+   1114,
+   431
+  ],
+  "hipL": [
+   1011,
+   580
+  ],
+  "hipR": [
+   1067,
+   580
+  ],
+  "feet": 972,
+  "lw": 17,
+  "ink": "#2c1d28",
+  "skin": "#fef2f2"
+ },
+ "police": {
+  "head": {
+   "file": "police_head.png",
+   "x0": 319,
+   "y0": 44,
+   "cx": 483.5,
+   "cy": 246.0,
+   "r": 138.0
+  },
+  "body": {
+   "file": "police_body.png",
+   "x0": 384,
+   "y0": 376,
+   "top": 382,
+   "bot": 632,
+   "left": 390,
+   "right": 582
+  },
+  "shoulderL": [
+   417,
+   427
+  ],
+  "shoulderR": [
+   551,
+   427
+  ],
+  "hipL": [
+   459,
+   615
+  ],
+  "hipR": [
+   512,
+   615
+  ],
+  "feet": 973,
+  "lw": 17,
+  "ink": "#2b1c26",
+  "skin": "#f9f1ef"
+ },
+ "postman": {
+  "head": {
+   "file": "postman_head.png",
+   "x0": 870,
+   "y0": 59,
+   "cx": 1018.5,
+   "cy": 248.0,
+   "r": 139.0
+  },
+  "body": {
+   "file": "postman_body.png",
+   "x0": 909,
+   "y0": 381,
+   "top": 387,
+   "bot": 636,
+   "left": 915,
+   "right": 1107
+  },
+  "shoulderL": [
+   942,
+   431
+  ],
+  "shoulderR": [
+   1080,
+   431
+  ],
+  "hipL": [
+   984,
+   619
+  ],
+  "hipR": [
+   1037,
+   619
+  ],
+  "feet": 971,
+  "lw": 17,
+  "ink": "#2b1b25",
+  "skin": "#f9f1ef"
+ },
+ "smith": {
+  "head": {
+   "file": "smith_head.png",
+   "x0": 331,
+   "y0": 46,
+   "cx": 509.0,
+   "cy": 225.0,
+   "r": 129.5
+  },
+  "body": {
+   "file": "smith_body.png",
+   "x0": 412,
+   "y0": 355,
+   "top": 361,
+   "bot": 629,
+   "left": 418,
+   "right": 598
+  },
+  "shoulderL": [
+   478,
+   409
+  ],
+  "shoulderR": [
+   566,
+   409
+  ],
+  "hipL": [
+   482,
+   612
+  ],
+  "hipR": [
+   533,
+   612
+  ],
+  "feet": 977,
+  "lw": 17,
+  "ink": "#331f28",
+  "skin": "#fef4f0"
+ },
+ "tinker": {
+  "head": {
+   "file": "tinker_head.png",
+   "x0": 893,
+   "y0": 30,
+   "cx": 1038.5,
+   "cy": 242.0,
+   "r": 135.0
+  },
+  "body": {
+   "file": "tinker_body.png",
+   "x0": 898,
+   "y0": 364,
+   "top": 370,
+   "bot": 604,
+   "left": 904,
+   "right": 1151
+  },
+  "shoulderL": [
+   946,
+   412
+  ],
+  "shoulderR": [
+   1112,
+   412
+  ],
+  "hipL": [
+   992,
+   587
+  ],
+  "hipR": [
+   1062,
+   587
+  ],
+  "feet": 977,
+  "lw": 17,
+  "ink": "#321e28",
+  "skin": "#fef4f0"
+ },
+ "miner": {
+  "head": {
+   "file": "miner_head.png",
+   "x0": 322,
+   "y0": 32,
+   "cx": 493.0,
+   "cy": 261.0,
+   "r": 139.0
+  },
+  "body": {
+   "file": "miner_body.png",
+   "x0": 397,
+   "y0": 398,
+   "top": 404,
+   "bot": 643,
+   "left": 403,
+   "right": 591
+  },
+  "shoulderL": [
+   448,
+   447
+  ],
+  "shoulderR": [
+   561,
+   447
+  ],
+  "hipL": [
+   470,
+   625
+  ],
+  "hipR": [
+   523,
+   625
+  ],
+  "feet": 985,
+  "lw": 18,
+  "ink": "#2b1c26",
+  "skin": "#fef1ec"
+ },
+ "guard": {
+  "head": {
+   "file": "guard_head.png",
+   "x0": 862,
+   "y0": 55,
+   "cx": 1021.0,
+   "cy": 264.0,
+   "r": 136.5
+  },
+  "body": {
+   "file": "guard_body.png",
+   "x0": 908,
+   "y0": 388,
+   "top": 394,
+   "bot": 638,
+   "left": 914,
+   "right": 1096
+  },
+  "shoulderL": [
+   940,
+   437
+  ],
+  "shoulderR": [
+   1073,
+   437
+  ],
+  "hipL": [
+   979,
+   621
+  ],
+  "hipR": [
+   1030,
+   621
+  ],
+  "feet": 995,
+  "lw": 17,
+  "ink": "#2b1b26",
+  "skin": "#fef1ec"
+ }
+}
