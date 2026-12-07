@@ -1,0 +1,16 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#e1e3e9"><canvas id="c" width="3000" height="1300"></canvas><script type="module">
+import { CharRig } from '../../web/crig.js';
+const c = document.getElementById('c').getContext('2d');
+const L = [
+  [new CharRig({ body: 'tunic', col: '#b52a32', hat: 'crown', hatCol: '#e0a632', goatee: 1, collar: '#e0a632' }), { face: { eye: 'lid', mouth: 'frown', brow: -0.6 } }],
+  [new CharRig({ body: 'tunic', col: '#6a3e66', sash: '#c8a048', hat: 'turban', hatCol: '#86587e', goatee: 1 }), { armL: [20, -110], armR: [20, -110], face: { eye: 'lid', mouth: 'smirk', brow: 0.3 } }],
+  [new CharRig({ body: 'overalls', col: '#2e5a7e', shirt: '#f2e6c8', hat: 'flatcap', hatCol: '#d8743a', hair: 'bangs' }), { armL: [30, -120], face: { eye: 'dot', mouth: 'frown', brow: -0.5 } }],
+  [new CharRig({ body: 'vest', col: '#e0a632', shirt: '#f4ecdc', collar2: '#2e3a6a', badge: '#c0c6d0', hat: 'brim', hatCol: '#f2e8cc', band: '#2e3a6a', stache: 'big' }), { armR: [25, -110], face: { eye: 'lid', mouth: 'flat', brow: -0.4 } }],
+  [new CharRig({ body: 'uniform', col: '#3e3656', buttons: '#e0b040', badge: '#e0b040', collar: '#3e3656', hat: 'police', hatCol: '#3e3656', hair: 'bangs' }), { face: { eye: 'lid', mouth: 'flat', brow: -0.3 } }],
+  [new CharRig({ body: 'jacket', col: '#4ab4bc', patch: 1, hat: 'cap', hatCol: '#8a6aa8', hair: 'side', hairCol: '#5a3a22' }), { armR: [25, -110], face: { eye: 'dot', mouth: 'smile', brow: 0.2 } }],
+  [new CharRig({ body: 'apron', col: '#c8582e', shirt: '#7a5a8e', hat: 'headband', hatCol: '#e0d6c0', hair: 'bangs' }), { armL: [30, -120], face: { eye: 'lid', mouth: 'teeth', brow: 0.3 } }],
+  [new CharRig({ body: 'stripes', col: '#c0463a', col2: '#f2e6d0', buttons: '#f2e6d0', collar: '#c0463a', hat: 'brim', hatCol: '#5a6a96', hair: 'side', hairCol: '#5a3a22' }), { face: { eye: 'wide', mouth: 'o', mo: 0.5, brow: 1 } }],
+];
+L.forEach(([r, p], i) => c.drawImage(r.draw(p), -170 + i * 380, 0));
+window.ready = true;
+</script></body></html>

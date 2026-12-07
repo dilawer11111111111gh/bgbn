@@ -15,7 +15,7 @@ export function keys(t, list, base = {}) { let cur = { ...base };
   return cur; }
 export const faceAt = (t, list) => { let f = list[0][1]; for (const [t1, ff] of list) if (t >= t1) f = ff; return f; };
 // per-character facial hair / glasses redrawn on top of a replaced face
-const EXTRAS = { king: { goatee: 1 }, vizier: { goatee: 1 }, sheriff: { stache: 'big', straw: 1 }, tinker: { glasses: 1, stache: 'small' } };
+const EXTRAS = { tinker: { stache: 'small' } };
 
 export class SpriteRig {
   static async load(meta, name, base = '../../assets/cast/') { const m = meta[name]; const r = new SpriteRig(m, name); [r.head, r.body, r.blank] = await Promise.all([load(base + m.head.file), load(base + m.body.file), load(base + m.head.file.replace('_head', '_headblank'))]); return r; }
