@@ -6,6 +6,7 @@ import { R as REN, scene, cam, sun, hemi, V, std, mesh, sky, ready, makeComposer
 import { makeRenderer } from '../../web/studio.js';
 import { CharRig, keys, faceAt, EASE, RW, RH, FY } from '../../web/crig.js';
 import { ENERGY } from '../../stairs/web/energy.js';
+import WORDS from './words.js';
 import { buildWorld, RISE } from '../../stairs/web/world.js';
 export const T0 = 0, DURATION = 45.5;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k, sstep = (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
@@ -15,7 +16,7 @@ const blink = (t, seed) => ((t * 0.37 + seed) % 1) < 0.035;
 const decay = (t, t0, k = 6) => (t > t0 ? Math.exp(-(t - t0) * k) : 0);
 const buzz = (t, t0, f = 85, k = 5) => decay(t, t0, k) * Math.sin((t - t0) * f);
 const E = (t) => ENERGY[Math.min(ENERGY.length - 1, Math.max(0, Math.round(t * 30)))] || 0;
-const talkF = (t, f) => ({ ...f, mouth: 'talk', mo: clamp(E(t) * 1.6, 0.12, 1) });
+const talkF = (t, f) => ({ ...f, mouth: 'talk', ...lipAt(t) });
 // sword angle that continues the forearm (+ extra wrist turn, degrees clockwise)
 const swL = (a, x = 0) => a[0] + a[1] - 180 + x, swR = (a, x = 0) => 180 - (a[0] + a[1]) + x;
 const DEG = Math.PI / 180;
@@ -73,18 +74,49 @@ const ufloorAt = (x) => { const i = Math.floor((x - UX0) / UW); return i < 0 ? 0
 
 // ---------------- the cast ----------------
 const K = 1.85 / 900;
+// CARDS v2: lit by the scene's key light (half-Lambert on a bulge normal taken from the blurred alpha, violet shadow side)
+// + a shadow twin that turns to face the sun so every character throws a real shadow on the floor/steps.
+const SUNV = V(), QI = new THREE.Quaternion(); let NOW = 0, CARD_K = 1;
 class Card { constructor(rig) { this.rig = rig; this.tex = new THREE.CanvasTexture(rig.cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 8;
     const geo = new THREE.PlaneGeometry(RW * K, RH * K); geo.translate(0, (FY - RH / 2) * K, 0);
-    this.m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, alphaTest: 0.3, toneMapped: false, color: 0xf6f1ea })); this.m.frustumCulled = false; this.m.visible = false; scene.add(this.m); }
-  put(p, pose, cp, bill = false) { this.m.visible = true; this.m.position.copy(p); if (bill) this.m.lookAt(cp); else this.m.rotation.set(0, Math.atan2(cp.x - p.x, cp.z - p.z), 0); this.rig.draw(pose); this.tex.needsUpdate = true; } }
+    const mat = new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, alphaTest: 0.3, toneMapped: false, color: 0xf6f1ea }); this.uL = { value: V(0, 0, 1) }; this.uK = { value: 1 };
+    mat.onBeforeCompile = (sh) => { sh.uniforms.uL = this.uL; sh.uniforms.uK = this.uK; sh.fragmentShader = 'uniform vec3 uL; uniform float uK;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { vec2 dd = vec2(0.011, 0.0085); float bi = 3.2;
+        float gx = texture2D(map, vMapUv + vec2(dd.x, 0.0), bi).a - texture2D(map, vMapUv - vec2(dd.x, 0.0), bi).a;
+        float gy = texture2D(map, vMapUv + vec2(0.0, dd.y), bi).a - texture2D(map, vMapUv - vec2(0.0, dd.y), bi).a;
+        vec3 n = normalize(vec3(-gx * 2.2, -gy * 2.2, 1.0)); float hl = 0.5 + 0.5 * dot(n, normalize(uL));
+        vec3 lit = mix(vec3(0.70, 0.66, 0.88), vec3(1.08, 1.04, 0.98), smoothstep(0.18, 0.92, hl));
+        diffuseColor.rgb *= mix(vec3(1.0), lit, uK); }`); };
+    mat.customProgramCacheKey = () => 'card-lit';
+    this.m = new THREE.Mesh(geo, mat); this.m.frustumCulled = false; this.m.visible = false; this.m.castShadow = false; scene.add(this.m);
+    this.sh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); this.sh.castShadow = true; this.sh.frustumCulled = false; this.sh.visible = false;
+    this.sh.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: this.tex, alphaTest: 0.5 }); scene.add(this.sh); }
+  hide() { this.m.visible = this.sh.visible = false; }
+  put(p, pose, cp, bill = false) { this.m.visible = true; this.m.position.copy(p); if (bill) this.m.lookAt(cp); else this.m.rotation.set(0, Math.atan2(cp.x - p.x, cp.z - p.z), 0);
+    this.rig.draw({ t: NOW, ...pose }); this.tex.needsUpdate = true;
+    SUNV.copy(sun.position).sub(sun.target.position).normalize(); this.m.updateMatrixWorld(); QI.copy(this.m.quaternion).invert(); this.uL.value.copy(SUNV).applyQuaternion(QI); this.uK.value = CARD_K;
+    this.sh.visible = true; this.sh.position.copy(p); this.sh.rotation.set(0, Math.atan2(SUNV.x, SUNV.z), 0); } }
+// INK HULLS: inverted hull (back faces, pushed out) on the code-built set pieces -> the kit's ink outlines, constant width
+const HULL = new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { uW: { value: 0.011 }, uC: { value: V() } },
+  vertexShader: 'uniform float uW; uniform vec3 uC; void main(){ vec3 d = sign(position - uC); mat3 M = mat3(modelMatrix); vec4 wp = modelMatrix * vec4(position, 1.0); wp.xyz += (normalize(M[0]) * d.x + normalize(M[1]) * d.y + normalize(M[2]) * d.z) * uW; gl_Position = projectionMatrix * viewMatrix * wp; }',
+  fragmentShader: 'void main(){ gl_FragColor = vec4(0.13, 0.09, 0.11, 1.0); }' });
+function inkHulls(root) { const list = []; root.traverse((m) => { if (!m.isMesh || m.userData.hull || !m.geometry) return; const ty = m.geometry.type; if (!['BoxGeometry', 'CylinderGeometry'].includes(ty)) return;
+    if (ty === 'CylinderGeometry' && m.geometry.parameters.openEnded) return; const mats = Array.isArray(m.material) ? m.material : [m.material]; if (mats.some((q) => q.isMeshBasicMaterial || q.transparent)) return; list.push(m); });
+  for (const m of list) { m.geometry.computeBoundingBox(); const mt = HULL.clone(); mt.uniforms.uC.value = m.geometry.boundingBox.getCenter(V()); mt.uniforms.uW = HULL.uniforms.uW; const h = new THREE.Mesh(m.geometry, mt); h.userData.hull = true; h.castShadow = false; h.receiveShadow = false; m.add(h); } }
+// LIP-SYNC v2: words -> syllables -> vowel shapes (aa / ee / oo) and closed m/b/p, held on 2s, opening scaled by loudness
+const SYL = (() => { const out = []; for (const { w, s, e } of WORDS) { const lw = w.toLowerCase().replace(/[^a-z]/g, ''); const grp = lw.match(/[aeiouy]+[^aeiouy]*/g) || [lw]; const n = Math.max(1, grp.length); const lead = lw.match(/^[^aeiouy]*/)[0];
+    grp.forEach((gq, i) => { const v = gq.match(/[aeiouy]+/)?.[0] || 'a'; const sh = /oo|ou|o|u|w/.test(v) ? 'oo' : /ee|i|e|y/.test(v) ? 'ee' : 'aa'; const c0 = i === 0 ? lead : (grp[i - 1].match(/[^aeiouy]*$/) || [''])[0];
+      out.push({ s: s + (e - s) * i / n, e: s + (e - s) * (i + 1) / n, sh: sh === 'ee' && /a/.test(v) ? 'aa' : sh, closed: /[mbp]$/.test(c0) || /^[mbp]/.test(c0) }); }); } return out; })();
+const lipAt = (t) => { const q = Math.floor(t * 15) / 15; const S = SYL.find((o) => q >= o.s && q < o.e); if (!S) return { shape: 'mbp', mo: 0 }; const u = (q - S.s) / (S.e - S.s);
+  if (S.closed && u < 0.3) return { shape: 'mbp', mo: 0 }; return { shape: S.sh, mo: clamp(E(q) * 1.7, 0.25, 1) }; };
 let CAST = [], KING, VIZ, TINK, FARM, DEF, DEF2, ATT, FR = [], HIS1, HIS2, MASON;
 const hammer = (g, rig) => { const h = rig.handL; g.save(); g.translate(h[0], h[1]); g.rotate(rig.hamA || 0); g.strokeStyle = '#2c1d27'; g.lineWidth = 7; g.fillStyle = '#7a4a2a'; g.beginPath(); g.roundRect(-8, -150, 16, 150, 6); g.fill(); g.stroke(); g.fillStyle = '#7a7e88'; g.beginPath(); g.roundRect(-46, -190, 92, 50, 8); g.fill(); g.stroke(); g.fillStyle = '#2c1d27'; g.beginPath(); g.arc(0, 0, 16, 0, 7); g.fill(); g.restore(); };
 
 // ================= PERFORMANCE (t = story time) =================
 const PLACE = (t) => (t < 5.0 ? 'S' : t < 6.25 ? 'H' : t < 26.08 ? 'S' : t < 33.3 ? 'U' : t < 42.96 ? 'H' : 'S');
 function setup(t, cp) {
-  for (const c of CAST) c.m.visible = false;
-  const pl = PLACE(t); SPI.visible = pl === 'S'; HALL.visible = pl === 'H'; UNV.visible = pl === 'U'; ARROW.visible = ARROWHEAD.visible = false;
+  NOW = t; for (const c of CAST) c.hide();
+  const pl = PLACE(t); SPI.visible = pl === 'S'; const cutOpen = t >= 23.84 && t < 26.08; WSP?.steps?.forEach((m, k) => { m.visible = !(cutOpen && k > 13); }); HALL.visible = pl === 'H'; UNV.visible = pl === 'U'; ARROW.visible = ARROWHEAD.visible = false;
   const tint = pl === 'S' ? 0xeadfce : 0xf6f1ea; for (const c of CAST) c.m.material.color.setHex(tint);
   TORCH.forEach((o, i) => { const f = 1 + 0.12 * Math.sin(t * 13 + i * 2); o.f.scale.set(0.2 * f, 0.38 * (2 - f), 1); o.L.intensity = 5 * f; });
   WSP.torches.forEach((T, i) => { const f = 1 + 0.12 * Math.sin(t * 13 + i * 2) + 0.06 * Math.sin(t * 31 + i); T.fl.scale.set(0.22 * f, 0.42 * (2 - f), 1); T.L.intensity = 6 * f; });
@@ -256,15 +288,15 @@ const KS = [
   // 5 — below, looking UP at the defender coming down
   { t: 12.62, pos: SP(8.3, 1.9, 1.1), look: SP(14.0, 1.5, 1.6), fov: 46, cut: true }, { t: 14.2, pos: SP(8.6, 1.85, 1.15), look: SP(12.4, 1.45, 1.35), fov: 44 }, { t: 15.6, pos: SP(9.0, 1.7, 1.2), look: SP(12.3, 1.45, 1.4), fov: 40 }, { t: 16.84, pos: SP(9.5, 1.6, 1.3), look: SP(12.25, 1.45, 1.5), fov: 36 },
   // 6/7 — over the defender's shoulder, down at the attacker
-  { t: 16.84, pos: SP(14.8, 2.4, 2.5), look: SP(10.7, 1.4, 1.1), fov: 50, cut: true }, { t: 18.24, pos: SP(14.6, 2.35, 2.4), look: SP(10.6, 1.35, 1.15), fov: 48 }, { t: 18.95, pos: SP(12.2, 1.6, 1.75), look: SP(9.15, 1.05, 1.55), fov: 34 },
-  { t: 19.6, pos: SP(14.7, 2.4, 2.45), look: SP(10.6, 1.35, 1.15), fov: 48 }, { t: 21.1, pos: SP(12.1, 1.55, 1.75), look: SP(9.15, 1.05, 1.6), fov: 32 }, { t: 21.74, pos: SP(14.9, 2.45, 2.55), look: SP(10.8, 1.4, 1.1), fov: 50 },
+  { t: 16.84, pos: SP(14.8, 2.4, 2.5), look: SP(10.7, 1.4, 1.1), fov: 50, cut: true }, { t: 18.24, pos: SP(14.6, 2.35, 2.4), look: SP(10.6, 1.35, 1.15), fov: 48 }, { t: 18.95, pos: SP(12.2, 1.6, 1.75), look: SP(9.15, 1.05, 1.55), fov: 34, cut: true }, { t: 19.58, pos: SP(12.15, 1.58, 1.72), look: SP(9.15, 1.05, 1.55), fov: 32 },
+  { t: 19.6, pos: SP(14.7, 2.4, 2.45), look: SP(10.6, 1.35, 1.15), fov: 48, cut: true }, { t: 21.1, pos: SP(12.1, 1.55, 1.75), look: SP(9.15, 1.05, 1.6), fov: 32, cut: true }, { t: 21.72, pos: SP(12.05, 1.53, 1.72), look: SP(9.15, 1.05, 1.6), fov: 30 }, { t: 21.74, pos: SP(14.9, 2.45, 2.55), look: SP(10.8, 1.4, 1.1), fov: 50, cut: true },
   { t: 23.84, pos: SP(14.5, 2.35, 2.4), look: SP(10.6, 1.3, 1.2), fov: 46 },
   // 8 — the tower cut open: everyone tumbles down the spiral
-  { t: 23.84, pos: V(3.9, 6.6, 4.4), look: V(0, 2.2, 0), fov: 42, cut: true }, { t: 25.0, pos: V(4.4, 5.2, 2.2), look: V(0.3, 1.2, -0.2), fov: 44 }, { t: 26.08, pos: V(4.4, 3.6, -0.6), look: V(0.5, 0.5, -0.6), fov: 44 },
+  { t: 23.84, pos: V(3.9, 6.6, 4.4), look: V(0, 2.2, 0), fov: 42, cut: true }, { t: 25.0, pos: V(4.6, 4.6, 2.6), look: V(0.4, 1.0, -0.4), fov: 38 }, { t: 26.08, pos: V(4.2, 3.0, 0.4), look: V(0.9, 0.5, -0.9), fov: 36 },
   // 9 — the uneven steps (side view), the mason
   { t: 26.08, pos: U(-2.0, 1.5, 5.6), look: U(-1.9, 1.1, 0), fov: 40, cut: true }, { t: 27.3, pos: U(-1.6, 1.7, 6.0), look: U(-1.5, 1.2, 0), fov: 42 }, { t: 28.5, pos: U(-0.4, 1.9, 5.8), look: U(-0.3, 1.4, 0), fov: 42 }, { t: 29.96, pos: U(0.7, 1.8, 5.6), look: U(0.7, 1.3, 0), fov: 42 },
   // 10 — defenders trot down blind, invaders trip
-  { t: 29.96, pos: U(1.6, 2.5, 6.0), look: U(1.2, 1.7, 0), fov: 42, cut: true }, { t: 31.6, pos: U(-0.7, 1.9, 5.8), look: U(-0.9, 1.1, 0), fov: 42 }, { t: 33.3, pos: U(-0.5, 1.8, 5.4), look: U(-0.6, 1.1, 0), fov: 42 },
+  { t: 29.96, pos: U(1.6, 2.7, 6.4), look: U(1.2, 2.0, 0), fov: 46, cut: true }, { t: 31.6, pos: U(-0.7, 1.9, 5.8), look: U(-0.9, 1.1, 0), fov: 42 }, { t: 33.3, pos: U(-0.5, 1.8, 5.4), look: U(-0.6, 1.1, 0), fov: 42 },
   // 11 — the castle lord
   { t: 33.3, pos: H(1.2, 1.5, 7.4), look: H(1.0, 1.25, 0), fov: 34, cut: true }, { t: 34.3, pos: H(0.9, 1.45, 6.0), look: H(0.8, 1.3, 0), fov: 32 }, { t: 35.4, pos: H(-0.35, 1.5, 8.4), look: H(-0.35, 1.25, 0), fov: 38 },
   { t: 36.9, pos: H(-0.35, 1.5, 8.2), look: H(-0.35, 1.25, 0), fov: 38 }, { t: 37.8, pos: H(0.05, 1.7, 9.6), look: H(0.05, 1.5, 0), fov: 40 }, { t: 39.2, pos: H(0.05, 1.6, 9.4), look: H(0.05, 1.4, 0), fov: 40, ease: 'in' },
@@ -278,13 +310,13 @@ const HITS = [1.64, 7.36, ...CL, 23.28, 28.62, 32.02, 34.42, 36.42, 38.8, 39.76,
 function camAt(t) { let i = 0; while (i < KS.length - 1 && t >= KS[i + 1].t) i++; const a = KS[i], b = KS[Math.min(KS.length - 1, i + 1)];
   const val = (x) => (typeof x === 'function' ? x(t) : x.clone());
   let pos, look, fov; if (b === a || b.cut) { pos = val(a.pos); look = val(a.look); fov = a.fov; } else { const u = clamp((t - a.t) / (b.t - a.t), 0, 1), k = (EASE[b.ease] || EASE.io)(u); pos = val(a.pos).lerp(val(b.pos), k); look = val(a.look).lerp(val(b.look), k); fov = lerp(a.fov, b.fov, k); }
-  pos.x += 0.02 * Math.sin(t * 0.9); pos.y += 0.015 * Math.sin(t * 1.3);
+  pos.x += 0.03 * Math.sin(t * 0.9); pos.y += 0.02 * Math.sin(t * 1.3); look.x += 0.012 * Math.sin(t * 0.7);
   for (const h of HITS) { const d = t - h; if (d > 0 && d < 0.3) { const am = 0.035 * Math.exp(-d * 12); pos.x += am * Math.sin(d * 80); pos.y += am * Math.cos(d * 70); } }
   return { pos: pos.toArray(), look: look.toArray(), fov, roll: 0 }; }
 const composer = makeComposer({ sat: 1.2, con: 1.06, bloom: 0.14 });
 const look = (t) => { const pl = PLACE(t); REN.toneMapping = THREE.NeutralToneMapping;
-  if (pl === 'S') { sun.intensity = 0.35; sun.color.set(0xffe8c8); hemi.intensity = 0.85; hemi.color.set(0xe0d0b8); hemi.groundColor.set(0x4a3a2a); scene.fog = new THREE.FogExp2(0x2a2018, t < 5 ? 0.0 : t > 23.84 && t < 26.08 ? 0.0 : 0.02); REN.toneMappingExposure = 1.1; composer.grade.uniforms.uTint.value.set(1.05, 0.99, 0.93); }
-  else { scene.fog = null; sun.intensity = 1.3; sun.color.set(0xfff0d8); hemi.intensity = 1.0; hemi.color.set(0xeadfcc); hemi.groundColor.set(0x5a4a3a); REN.toneMappingExposure = 1.0; composer.grade.uniforms.uTint.value.set(1.03, 1.0, 0.95); } };
+  if (pl === 'S') { CARD_K = 0.9; sun.intensity = 1.5; sun.color.set(0xffe2b8); hemi.intensity = 0.78; hemi.color.set(0xe6d8c4); hemi.groundColor.set(0x5a4a78); scene.fog = new THREE.FogExp2(0x2a2018, t < 5 ? 0.0 : t > 23.84 && t < 26.08 ? 0.0 : 0.02); REN.toneMappingExposure = 1.1; composer.grade.uniforms.uTint.value.set(1.05, 0.99, 0.93); }
+  else { CARD_K = 0.9; scene.fog = new THREE.FogExp2(0xd8c8b0, 0.012); sun.intensity = 1.9; sun.color.set(0xffeccc); hemi.intensity = 0.8; hemi.color.set(0xeadfcc); hemi.groundColor.set(0x6a5a8a); REN.toneMappingExposure = 1.0; composer.grade.uniforms.uTint.value.set(1.03, 1.0, 0.95); } };
 makeRenderer({ CINE: { shots: [{ t0: 0 }] }, camOf: (i, tr) => camAt(tr + T0), setup: (tr, c) => setup(tr + T0, c), fx: () => {}, look: (tr) => look(tr + T0), composer, DURATION, minY: -5, dis: 0.01, dissolveZoom: 0 });
 window.__camAt = (f) => ({ ...camAt(f / 30 + T0), shot: 0 });
 (async () => {
@@ -301,4 +333,4 @@ window.__camAt = (f) => ({ ...camAt(f / 30 + T0), shot: 0 });
   HIS1 = mk({ body: 'jacket', col: '#7a5a3a', hair: 'side', hairCol: '#8a8a8a', glasses: 1, stache: 'big', face0: { eye: 'dot', mouth: 'flat' } });
   HIS2 = mk({ body: 'tunic', col: '#3a6a4a', hat: 'flatcap', hatCol: '#4a3a5a', goatee: 1, glasses: 1, face0: { eye: 'dot', mouth: 'flat' } });
   MASON = mk({ body: 'apron', col: '#8a6a4a', shirt: '#e8dcc0', hat: 'headband', hatCol: '#c84a2a', hair: 'bangs', stache: 'small', face0: { eye: 'dot', mouth: 'smile' } });
-  await sky('kloofendal_48d_partly_cloudy_puresky', { env: 0.3 }); buildSpiral(); buildHall(); buildUneven(); await ready(); window.ready = true; })();
+  await sky('kloofendal_48d_partly_cloudy_puresky', { env: 0.3 }); buildSpiral(); buildHall(); buildUneven(); SPI.traverse((m) => { if (m.isMesh && m.geometry?.parameters?.openEnded) m.castShadow = false; }); inkHulls(SPI); inkHulls(HALL); inkHulls(UNV); await ready(); window.ready = true; })();
