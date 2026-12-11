@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        start: [1200, 1320, 1440, 1560, 1680, 1800, 1920, 2040, 2160, 2280, 2400, 2520]
+        start: [720, 780, 840, 900, 960, 1020, 1080, 1140]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,7 +18,7 @@ jobs:
       - run: npm i playwright@1 --no-save && npx playwright install --with-deps chromium
       - run: which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - run: |
-          E=$(( ${{ matrix.start }} + 120 )); [ $E -gt 2615 ] && E=2615
+          E=$(( ${{ matrix.start }} + 60 )); [ $E -gt 2615 ] && E=2615
           APP=monkey node monkey/tools/render_job.cjs --tier good --from ${{ matrix.start }} --to $E --out out/x.mp4 || (cat monkey/out/job.json; exit 1)
       - uses: actions/upload-artifact@v4
         with:
@@ -33,4 +33,4 @@ jobs:
       - run: |
           ls -la segs
           git init -q out && cd out && cp ../segs/*.mp4 . && git add . && git -c user.name=render -c user.email=render@users.noreply.github.com commit -qm segs
-          git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:render-out
+          git push -f https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} HEAD:render-out2
