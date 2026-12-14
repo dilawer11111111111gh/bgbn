@@ -71,7 +71,7 @@ export const SHOTS: Key[][] = [
   // 3 · "sinking": the camera dives to the waterline, tilted; Tobias gulps, the locals behind burst out laughing
   [{ f: 90, pos: [-0.6, Y + 2.3, -4.2], target: [1.4, Y + 0.9, -6.9], fov: 80 }, { f: 117, pos: [2.75, Y - 0.5, -4.7], target: [1.6, Y + 0.6, -7.6], fov: 88, roll: 14 }],
   // 4 · harbour wide: fast crane down from the sky over the moored boats to the arch
-  [{ f: 117, pos: [-10, 13, 18], target: [-1, 3, -22], fov: 84 }, { f: 176, pos: [-1.2, Y + 2.6, -12.0], target: [0, Y + 3.3, -22], fov: 76 }],
+  [{ f: 117, pos: [-10, 13, 18], target: [-1, 3, -22], fov: 84 }, { f: 176, pos: [-0.3, Y + 2.6, -13.4], target: [0.4, Y + 3.3, -22], fov: 76 }],
   // 5 · "every boat was made of wood": racing low along the wooden hulls
   [{ f: 176, pos: [-2.65, Y - 0.55, 2.5], target: [-4.6, Y + 0.6, -4.5], fov: 90, roll: -5 }, { f: 219, pos: [-2.65, Y - 0.45, -7.5], target: [-4.6, Y + 0.7, -15], fov: 88, roll: 3 }],
   // 6 · plank splash → whip to the two locals laughing; crash zoom on "everybody"
@@ -82,7 +82,7 @@ export const SHOTS: Key[][] = [
   // 8 · "only knew iron": tight on his face, the forge behind
   [{ f: 321, pos: [-9.3, Y + 1.45, -22.35], target: [-9.55, Y + 1.35, -23.55], fov: 62 }, { f: 344, pos: [-9.35, Y + 1.42, -22.7], target: [-9.55, Y + 1.35, -23.55], fov: 56, roll: 4 }],
   // 9 · the last ferry: tracking along it from the quay
-  [{ f: 344, pos: [-6.4, Y + 2.0, -24.2], target: [-12.0, Y - 0.1, -19.9], fov: 82 }, { f: 383, pos: [-8.0, Y + 1.6, -23.8], target: [-12.8, Y - 0.2, -19.6], fov: 76 }],
+  [{ f: 344, pos: [-5.2, Y + 2.0, -23.4], target: [-11.6, Y + 0.2, -20.8], fov: 80 }, { f: 383, pos: [-6.3, Y + 1.6, -23.6], target: [-12.6, Y + 0.0, -20.2], fov: 76 }],
   // 10 · "rotted away": low on the quay, it sinks; the locals in front grab their heads
   [{ f: 383, pos: [-6.2, 0.7, -18.6], target: [-12.6, 0.9, -20.2], fov: 94, roll: -8 }, { f: 408, pos: [-6.6, 0.9, -18.9], target: [-12.6, 0.7, -20.4], fov: 90, roll: -3 }],
   // 11 · "he hammered": from his boat, sparks, kicked on every hit

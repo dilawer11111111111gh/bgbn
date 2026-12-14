@@ -43,9 +43,9 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
 
   // ---------- QUAY: stone wall to the sea, cobbles on top, a street, then the houses; land climbs behind ----------
   const mWall = ps({ base: "#b9b0a2", metres: 6, cracks: 18, seed: 4 }), mCob = ps({ base: "#cfc3ae", metres: 3, cracks: 30, seed: 9 }), mCap = ps({ base: "#d9d2c4", metres: 2, cracks: 6, seed: 2 });
-  A.box(140, Y + 3, 60, mWall, 0, (Y - 3) / 2, QUAY_FRONT - 30, 0);
-  A.box(140, 0.05, 59.6, mCob, 0, Y + 0.02, QUAY_FRONT - 30.2, 0);
-  for (let x = -66; x < 66; x += 2.2) A.box(2.15, 0.22, 0.7, mCap, x + 1.1, Y + 0.05, QUAY_FRONT - 0.32, 0.03);   // cap stones on the edge
+  A.box(140, Y + 2.8, 60, mWall, 0, (Y - 3.2) / 2, QUAY_FRONT - 30, 0);   // top 0.2 m under the cobbles: its ink shell must stay hidden
+  A.box(140, 0.3, 59.6, mCob, 0, Y - 0.105, QUAY_FRONT - 30.2, 0);
+  for (let x = -66; x < 66; x += 2.2) A.box(2.15, 0.36, 0.7, mCap, x + 1.1, Y - 0.02, QUAY_FRONT - 0.32, 0.03);   // cap stones on the edge
   // big stone courses on the wall face (light painted lip every 0.75 m)
   for (let y = -0.4; y < Y; y += 0.75) A.box(140, 0.06, 0.08, ps({ base: "#8f877a", metres: 4, cracks: 4, seed: 6 }), 0, y, QUAY_FRONT + 0.02, 0);
   // green algae band at the waterline
