@@ -51,7 +51,7 @@ export function tobiasPose(f: number): Pose3 {
     const turn = towards(T_PIER, camMid(0)) + 0.45;
     // slap the rail (f10), present the boat with both arms (32-44), knock twice (60, 73), then look down at the waterline, worried (92)
     const slap = blow(f, [BEATS.slap]), knock = blow(f, [BEATS.knock1, BEATS.knock2]);
-    const pres = ramp(f, BEATS.present[0] - 6, BEATS.present[0] + 4) * (1 - ramp(f, BEATS.present[1] + 6, BEATS.knock1 - 10));
+    const pres = ramp(f, BEATS.present[0] - 6, BEATS.present[0] + 4) * (1 - ramp(f, BEATS.present[1] + 4, BEATS.knock1 - 4));
     const rail = railAt(MARKS.tobiasPier[1] - 0.15), rest: V3 = [0.55, 0.38, 0.12];
     const up = local([T_PIER[0], 1.21, T_PIER[1]], turn, 0.75, 1.15, 0.5);
     let hR = local([T_PIER[0], 1.21, T_PIER[1]], turn, ...rest);
