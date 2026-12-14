@@ -75,7 +75,7 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
   for (const x of [PIER.x0 + 0.1, PIER.x1 - 0.1]) A.box(0.2, 0.3, pL, pw({ base: "#9a6a3e", width: 0.3, metres: 2, len: 0, seed: 3 }), x, Y - 0.32, pC, 0.02);   // stringers
   for (let z = PIER.z0 + 1.5; z <= PIER.z1; z += 2.5) for (const x of [PIER.x0 + 0.15, PIER.x1 - 0.15]) { A.cyl(0.17, Y + 3.2, mPile, x, (Y - 3.2) / 2 - 0.05, z, [0, 0, 0], 12); A.box(0.36, 0.1, 0.36, fp("#4f7a52", 0.9), x, 0.05, z, 0.04); }
   for (let z = PIER.z0 + 3; z <= PIER.z1 - 1; z += 5) for (const x of [PIER.x0 + 0.25, PIER.x1 - 0.25]) bollard(A, [x, Y, z]);
-  for (const z of [-17, -4, 4]) lampPost(A, [PIER.x0 + 0.2, Y, z], -Math.PI / 2);
+  for (const z of [-17, -11, 5]) lampPost(A, [PIER.x0 + 0.2, Y, z], -Math.PI / 2);
   // the end of the pier: a ladder down to the water
   for (let y = -0.6; y < Y; y += 0.35) A.box(0.6, 0.05, 0.05, pm("#3a3e44"), 0, y, PIER.z1 + 0.08, 0);
   // cargo on the pier and the quay (4-6 dense corners)
@@ -183,7 +183,7 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
     if (i === 0) { const k = ramp(F, 14, 60), p0 = new THREE.Vector3(PIER.x1 - 0.15, Y + 0.12, -4.0 + 0.0);
       const p = p0.clone().add(new THREE.Vector3(3 * k * k, 4 * k, 3 * k)); return { p, yaw: -0.6, flap: k > 0 ? 1 : 0, bank: 0 }; }
     const c = [[-2, -6], [-10, 2], [8, -10], [-6, -14], [4, 4], [-14, -18]][i - 1], r = 6 + 3 * hash(i), w = 0.35 + 0.1 * hash(i + 3), a = t * w * (i % 2 ? 1 : -1) + i * 1.7;
-    const p = new THREE.Vector3(c[0] + r * Math.cos(a), 7 + 2 * hash(i + 1) + 0.6 * Math.sin(t * 0.7 + i), c[1] + r * Math.sin(a));
+    const p = new THREE.Vector3(c[0] + r * Math.cos(a), 9.5 + 2 * hash(i + 1) + 0.6 * Math.sin(t * 0.7 + i), c[1] + r * Math.sin(a));
     return { p, yaw: -a - (i % 2 ? Math.PI : 0) + (i % 2 ? 0 : Math.PI) , flap: 0.6, bank: (i % 2 ? 1 : -1) * 0.35 }; };
 
   /** where the current hammer hit lands (world) and how long ago it was (frames) */

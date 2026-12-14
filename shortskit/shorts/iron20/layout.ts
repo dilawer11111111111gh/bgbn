@@ -77,6 +77,7 @@ export const SHOTS: Key[][] = [
   // 7-8 · hammering the iron boat (seen from the boat) → pull back and rise behind the crowd
   [{ f: 408, pos: [3.3, Y + 1.5, -11.7], target: [1.6, Y + 0.85, -9.3], fov: 80 },
    { f: 485, pos: [3.0, Y + 1.6, -10.9], target: [1.6, Y + 0.85, -9.1], fov: 80 },
+   { f: 510, pos: [2.3, Y + 4.0, -9.8], target: [1.0, Y + 0.6, -2.5], fov: 82 },   // rise first, then pull back high over the crowd (no heads near the lens)
    { f: 543, pos: [-2.4, Y + 5.0, 3.4], target: [3.4, Y - 0.2, -7.0], fov: 82 }],
   // 9 · Barnaby on his boat: push to his face
   [{ f: 543, pos: [12.9, Y + 1.6, -12.4], target: [12.9, Y + 1.0, -18.1], fov: 78 },
