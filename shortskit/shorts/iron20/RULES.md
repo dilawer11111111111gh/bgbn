@@ -6,3 +6,6 @@
 5. No sound effects: voice only. (mix)
 6. The voice is the user's own recording (iron/audio/voice_clean.mp3). (mix)
 7. Word-by-word captions always on.
+8. FAST CAMERA (note after the first cut: "too slow, only straight camera"): a cut at least every 1.6 s, crash zooms, whips, low and tilted angles, a kick of shake on every hit, a punch-in on the strong words. (checks.ts: FAST CAMERA)
+9. ENERGY AND EXPRESSIONS: big faces that keep changing, jumps, laughs that shake the whole body, wind-ups before every action; nobody stands still. (checks.ts: face changes per second per shot)
+10. REACTIONS: when one character acts, everyone else in frame reacts 2-6 f later with a face and a gesture (gasp, laugh, flinch, jump). (checks.ts: ≥ 2 characters in every shot with people)

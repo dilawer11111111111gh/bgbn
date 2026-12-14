@@ -148,7 +148,7 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
   const barnaby = addBoat(boatOpts(BARNABY_BOAT.length, BARNABY_BOAT.beam, { tint: "#b8322a", sail: "#fff8ea", bulwarkIn: "#f4f0e6", rail: "#e8c89a", deckCol: "#e6bf86",
     stripes: [{ y0: 1.45, y1: 1.7, color: "#f4f0e6" }, { y0: -0.05, y1: 0.3, color: "#1f4f9a" }], flagDraw: flagB, mast: { s: 0.46, height: 10 }, bowsprit: 3.2 }), BARNABY_BOAT.at, BARNABY_BOAT.ry);
   const ferry = addBoat(boatOpts(FERRY.length, FERRY.beam, { tint: "#857868", sailless: true, bulwarkIn: "#8a7a66", rail: "#7a6a58", deckCol: "#a89478", mast: { s: 0.5, height: 4.2 }, bowsprit: 1.2, flagDraw: flagTown("#8a8070") }), FERRY.at, FERRY.ry,
-    (F) => { const k = ramp(F, BEATS.ferryRot, BEATS.ferryRot + 26), w = 1 - Math.pow(1 - k, 3); return { dy: -0.95 * w + 0.06 * Math.sin(k * Math.PI * 3) * (1 - k), rx: 0.16 * w, rz: -0.07 * w }; });
+    (F) => { const k = ramp(F, BEATS.ferryRot, BEATS.ferryRot + 18), w = 1 - Math.pow(1 - k, 3); return { dy: -1.5 * w + 0.12 * Math.sin(k * Math.PI * 4) * (1 - k), rx: 0.32 * w, rz: -0.14 * w }; });
   // the ferry's loose plank (pops off on "rotted") and the mast tip that drops
   const mPlank = pw({ base: "#857868", width: 0.25, metres: 2, len: 0, seed: 71 });
   const ferryPlank = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.05, 0.24), mPlank); ferryPlank.castShadow = true; root.add(ferryPlank);
@@ -169,9 +169,13 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
   chimneys.forEach((c, i) => { if (i % 2) return; for (let j = 0; j < 4; j++) { const s = new THREE.Sprite(smokeMat("#eef0f4", 0.5)); root.add(s); smoke.push({ s, base: c.clone(), ph: j / 4 + hash(i) , rise: 3.2, size: 1.2 }); } });
   for (let j = 0; j < 6; j++) { const s = new THREE.Sprite(smokeMat("#cfd2d8", 0.55)); root.add(s); smoke.push({ s, base: new THREE.Vector3(FORGE.at[0], Y + 5.5, FORGE.at[1]), ph: j / 6, rise: 4, size: 1.4 }); }
   // sparks: one burst per hammer hit (anvil and hull), additive dots with gravity
-  const NSP = 26, sparkGeo = new THREE.BufferGeometry(); sparkGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(NSP * 3 * 2), 3));
-  const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDot(), color: "#ffc25a", size: 0.09, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const NSP = 48, sparkGeo = new THREE.BufferGeometry(); sparkGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(NSP * 3 * 2), 3));
+  const sparks = new THREE.Points(sparkGeo, new THREE.PointsMaterial({ map: softDot(), color: "#ffc25a", size: 0.13, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   sparks.frustumCulled = false; root.add(sparks);
+  const NSPL = 160, splashGeo = new THREE.BufferGeometry(); splashGeo.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(NSPL * 3), 3));
+  const splash = new THREE.Points(splashGeo, new THREE.PointsMaterial({ map: softDot(), color: "#f4fbff", size: 0.22, transparent: true, depthWrite: false })); splash.frustumCulled = false; root.add(splash);
+  const SPLASH = [{ f: BEATS.plankHit, p: [PLANK_DROP.at[0], 0.05, PLANK_DROP.at[1]], n: 50, v: 1.6, up: 3.2 },
+    { f: BEATS.ferryRot + 4, p: [FERRY.at[0] - 2, 0.1, FERRY.at[1] + 1.6], n: 55, v: 2.6, up: 4.5 }, { f: BEATS.ferryRot + 9, p: [FERRY.at[0] + 2.5, 0.1, FERRY.at[1] + 1.5], n: 55, v: 2.4, up: 4.0 }];
   scene.add(root);
 
   // the characters' group: on the quay and pier deck, 1 unit = 1 D; Barnaby's group rides his deck
@@ -188,7 +192,7 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
 
   /** where the current hammer hit lands (world) and how long ago it was (frames) */
   const hitAt = (F: number): { p: THREE.Vector3; age: number } | null => {
-    for (const f of [...BEATS.hits].reverse()) if (F >= f && F < f + 14) return { p: new THREE.Vector3(ANVIL.at[0] + 0.05, Y + ANVIL.top + 0.02, ANVIL.at[1]), age: F - f };
+    for (const f of [...BEATS.hits].reverse()) if (F >= f && F < f + 16) return { p: new THREE.Vector3(ANVIL.at[0] + 0.05, Y + ANVIL.top + 0.02, ANVIL.at[1]), age: F - f };
     for (const f of [...BEATS.hullHits].reverse()) if (F >= f && F < f + 14) return { p: new THREE.Vector3(IRON_BOAT.at[0] - IRON_BOAT.beam / 2 + 0.25, Y + 0.08, -9.3), age: F - f };
     return null; };
 
@@ -197,7 +201,9 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
     /** everything at frame F: boats float, ferry sinks, gulls, smoke, sparks, plank. Returns the light for the characters */
     update: (F: number, cam: THREE.PerspectiveCamera) => {
       const t = 3 + F / 30, e = L.blend("afternoon", "afternoon", 0);
-      for (const b of boats) { const f = sea.floatHull(b.at[0], b.at[1], b.ry, b.L, b.B, t), s = b.sink ? b.sink(F) : { dy: 0, rx: 0, rz: 0 };
+      const kick = (hs: number[], a: number) => { let v = 0; for (const h of hs) { const d = F - h; if (d >= 0 && d < 40) v += a * Math.exp(-d / 10) * Math.sin(d * 0.45); } return v; };
+      const ironKick = kick([BEATS.slap, BEATS.knock1, BEATS.knock2, BEATS.jump[1]], 0.09) + kick(BEATS.hullHits, 0.04);
+      for (const b of boats) { const f = sea.floatHull(b.at[0], b.at[1], b.ry, b.L, b.B, t), s = b.sink ? b.sink(F) : { dy: 0, rx: b === iron ? ironKick : 0, rz: 0 };
         b.ship.g.position.set(b.at[0], f.y * 0.6 - 0.05 + s.dy, b.at[1]); b.ship.g.rotation.set(f.rx * 0.6 + s.rx, b.ry, f.rz * 0.6 + s.rz, "YXZ"); }
       root.updateMatrixWorld(true);
       L.light.fit(cam, 30, 16); scene.userData.camera = cam;
@@ -211,9 +217,15 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
         const yIn = Y - 0.25, yOut = sea.height(x, z + 1.5, t) + 0.03; ferryPlank.position.set(x + 0.3 * k, k < 1 ? yIn + (yOut - yIn) * k * k + 0.8 * Math.sin(Math.PI * k) : yOut, z + 1.5 * k);
         ferryPlank.rotation.set(1.3 * Math.sin(Math.PI * k), 0.3 * k, k < 1 ? 0.5 * k : 0.06 * Math.sin(t * 2)); }
       // fisherman's plank: held at the pier edge, dropped on "floats", bobs on the water
-      { const k = ramp(F, BEATS.plankDrop, BEATS.plankHit), x = PLANK_DROP.at[0], z = PLANK_DROP.at[1], y0 = Y + 0.9, yw = sea.height(x, z, t) + 0.035;
+      { const k = ramp(F, BEATS.plankDrop, BEATS.plankHit), x = PLANK_DROP.at[0], z = PLANK_DROP.at[1], y0 = Y + 1.95 + 1.2 * Math.sin(Math.PI * k), yw = sea.height(x, z, t) + 0.035;
         const bob = F > BEATS.plankHit ? -0.12 * Math.exp(-(F - BEATS.plankHit) / 10) * Math.cos((F - BEATS.plankHit) * 0.5) : 0;
-        plank.visible = F >= 150 && F < 300; plank.position.set(x + 0.4 * (1 - k), k < 1 ? y0 + (yw - y0) * k * k : yw + bob, z); plank.rotation.set(0.05 * Math.sin(t * 1.6), 0.5, k < 1 ? 0.35 * k : 0.05 * Math.sin(t * 2.1)); }
+        plank.visible = F >= 205 && F < 300; plank.position.set(x + 1.0 * (1 - k), k < 1 ? y0 + (yw - y0) * k * k : yw + bob, z); plank.rotation.set(0.05 * Math.sin(t * 1.6), 0.5 + 2.4 * k, k < 1 ? 1.2 * k : 0.05 * Math.sin(t * 2.1)); }
+      // splashes: white drops thrown up and falling back (the plank, the sinking ferry)
+      { const pos = splashGeo.attributes.position as THREE.BufferAttribute; let n = 0;
+        for (const s of SPLASH) { const d = (F - s.f) / 30; if (d < 0 || d > 1.1) continue;
+          for (let i = 0; i < s.n && n < NSPL; i++, n++) { const a = hash(i * 5 + s.f) * Math.PI * 2, v = s.v * (0.4 + 0.6 * hash(i * 9 + 1)), up = s.up * (0.6 + 0.6 * hash(i * 3 + 7));
+            pos.setXYZ(n, s.p[0] + Math.cos(a) * v * d, Math.max(-0.2, s.p[1] + up * d - 4.9 * d * d), s.p[2] + Math.sin(a) * v * d); } }
+        for (; n < NSPL; n++) pos.setXYZ(n, 0, -50, 0); pos.needsUpdate = true; }
       // gulls
       gulls.forEach((g, i) => { const q = gullPath(i, t, F); g.g.position.copy(q.p); g.g.rotation.set(q.bank, q.yaw, 0, "YXZ"); const fl = q.flap * Math.sin(t * 14 + i);
         g.wings[0].rotation.x = -0.15 - 0.6 * fl; g.wings[1].rotation.x = 0.15 + 0.6 * fl; });
