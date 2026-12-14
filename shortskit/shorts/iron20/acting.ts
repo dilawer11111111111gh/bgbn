@@ -231,7 +231,7 @@ export const crowdPose = (i: number) => (f: number): Pose3 => {
 };
 
 // ---------- BARNABY on his deck (boat-local D) and his mate: he laughs at the iron boat, then the "king" pose ----------
-const camLocal = (): [number, number] => { const k = SHOTS[9][1].pos, b = BARNABY_BOAT.at; return [m2D(-(k[0] - b[0])), m2D(-(k[2] - b[1]))]; };
+const camLocal = (): [number, number] => { const k = SHOTS[10][1].pos, b = BARNABY_BOAT.at; return [m2D(-(k[0] - b[0])), m2D(-(k[2] - b[1]))]; };
 const BARN: Act = { id: "barnaby", at: D2(MARKS.barnaby), seed: 7, faces: [[0, F.smug], [548, { ...F.smug, eyes: "line", lid: 0.3 }], [558, F.laugh], [578, F.smug], [588, F.proud]],
   gests: [[0, "cross"], [558, "belly"], [580, "hips"]], laughs: [[558, 578]], leans: [[586, 600, -0.45]], nods: [594] };
 const MATE: Act = { id: "mate", at: D2(MARKS.barnabyMate), seed: 8, weight: -1, faces: [[0, F.grin], [560, F.laugh], [580, F.proud]], gests: [[0, "rest"], [560, "belly"], [582, "present"]], laughs: [[561, 579]] };
@@ -245,7 +245,7 @@ export const POSES: Entry[] = [
   { id: "tobias", style: TOBIAS.style, pose: tobiasPose, on: "quay", visible: inS(0, 2, 4) },
   { id: "pierA", style: CROWD[0].style, pose: A(PIER_A), on: "quay", visible: inS(0) },
   { id: "pierB", style: CROWD[4].style, pose: A(PIER_B), on: "quay", visible: inS(0) },
-  { id: "fisher", style: FISHER.style, pose: A(FISH), on: "quay", visible: inShot(4) },
+  { id: "fisher", style: FISHER.style, pose: A(FISH), on: "quay", visible: inShot(5) },
   { id: "localA", style: LOCAL_A.style, pose: A(LOC_A), on: "quay", visible: inS(1) },
   { id: "localB", style: LOCAL_B.style, pose: A(LOC_B), on: "quay", visible: inS(1) },
   { id: "apprentice", style: CROWD[1].style, pose: A(APPR), on: "quay", visible: inS(2) },

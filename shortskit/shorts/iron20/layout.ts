@@ -69,10 +69,11 @@ const Y = QUAY_Y;
 export const SHOTS: Key[][] = [
   // 0 · "He | built | a boat | out of iron,": his face → tilt down to the hammer on the rivets (blow on "built") → crane up and back over the whole iron boat → swoop to him, arms up on "iron"
   [{ f: 0, pos: [2.55, Y + 1.45, -10.0], target: [1.55, Y + 1.5, -9.3], fov: 48 }, { f: 9, pos: [2.6, Y + 1.4, -10.0], target: [1.6, Y + 1.45, -9.3], fov: 46 },
-   { f: 15, pos: [2.95, Y + 0.95, -9.95], target: [2.4, Y + 0.25, -9.2], fov: 50 }, { f: 18, pos: [2.95, Y + 0.95, -9.9], target: [2.4, Y + 0.2, -9.2], fov: 52 },
-   { f: 33, pos: [7.0, Y + 5.5, -2.0], target: [3.4, Y + 0.2, -7.6], fov: 70 },
-   { f: 47, pos: [3.7, Y + 1.75, -11.8], target: [1.6, Y + 1.5, -9.3], fov: 60 }],
-  // 1 · "solid, heavy, sinking iron.": low by the hull; slap on "solid", fist on "heavy"; on "sinking" the lens crashes into his face; on "iron." it pulls back: the locals behind laugh
+   { f: 15, pos: [3.1, Y + 1.3, -10.4], target: [2.15, Y + 0.5, -9.25], fov: 58 }, { f: 16, pos: [3.1, Y + 1.3, -10.38], target: [2.15, Y + 0.49, -9.25], fov: 58 },
+   { f: 33, pos: [-3.0, Y + 6.0, -2.6], target: [3.6, Y + 0.0, -7.5], fov: 66 }],
+  // 1 · "out of iron,": cut to a low hero angle, he throws his arms up, the locals gasp
+  [{ f: 33, pos: [1.6, Y + 0.5, -11.7], target: [1.55, Y + 1.5, -9.3], fov: 66 }, { f: 47, pos: [1.6, Y + 0.6, -11.1], target: [1.55, Y + 1.55, -9.3], fov: 60 }],
+  // 2 · "solid, heavy, sinking iron.": low by the hull; slap on "solid", fist on "heavy"; on "sinking" the lens crashes into his face; on "iron." it pulls back: the locals behind laugh
   [{ f: 47, pos: [1.0, Y + 0.3, -4.3], target: [1.7, Y + 1.2, -6.6], fov: 66 }, { f: 86, pos: [1.15, Y + 0.4, -4.7], target: [1.65, Y + 1.25, -6.6], fov: 60 },
    { f: 93, pos: [1.05, Y + 1.3, -5.25], target: [1.5, Y + 1.5, -6.4], fov: 46 }, { f: 99, pos: [1.03, Y + 1.31, -5.2], target: [1.5, Y + 1.5, -6.4], fov: 45 },
    { f: 107, pos: [0.7, Y + 1.45, -3.6], target: [0.7, Y + 1.15, -8.6], fov: 64 }, { f: 113, pos: [0.65, Y + 1.5, -3.4], target: [0.7, Y + 1.15, -8.6], fov: 62 }],
@@ -94,7 +95,7 @@ export const SHOTS: Key[][] = [
   [{ f: 344, pos: [-5.2, Y + 2.0, -23.4], target: [-11.6, Y + 0.2, -20.8], fov: 80 }, { f: 379, pos: [-6.3, Y + 1.6, -23.6], target: [-12.6, Y + 0.0, -20.2], fov: 72 },
    { f: 387, pos: [-6.2, 0.7, -18.6], target: [-12.6, 0.9, -20.2], fov: 94, roll: -4 }, { f: 408, pos: [-6.6, 0.9, -18.9], target: [-12.6, 0.7, -20.4], fov: 90, roll: -2 }],
   // 7 · "he hammered | a new one together | out of iron plates.": the hammer on the rivets → pull out to the hull and him → along the riveted plates → up to his proud face on "plates"
-  [{ f: 408, pos: [2.95, Y + 0.95, -9.95], target: [2.4, Y + 0.25, -9.2], fov: 52 }, { f: 420, pos: [2.95, Y + 1.0, -10.0], target: [2.4, Y + 0.3, -9.2], fov: 56 },
+  [{ f: 408, pos: [3.1, Y + 1.3, -10.4], target: [2.15, Y + 0.5, -9.25], fov: 58 }, { f: 420, pos: [3.1, Y + 1.32, -10.45], target: [2.15, Y + 0.52, -9.25], fov: 60 },
    { f: 432, pos: [3.4, Y + 1.8, -12.3], target: [1.9, Y + 0.9, -9.3], fov: 80 }, { f: 440, pos: [3.3, Y + 1.7, -12.0], target: [1.9, Y + 0.9, -9.3], fov: 78 },
    { f: 456, pos: [3.05, Y + 0.55, -7.6], target: [2.45, Y + 0.1, -9.0], fov: 62 }, { f: 461, pos: [3.0, Y + 0.6, -7.8], target: [2.45, Y + 0.1, -9.0], fov: 60 },
    { f: 475, pos: [2.65, Y + 1.4, -10.1], target: [1.55, Y + 1.4, -9.3], fov: 62 }, { f: 488, pos: [2.6, Y + 1.45, -10.0], target: [1.55, Y + 1.55, -9.3], fov: 58 }],
@@ -107,7 +108,7 @@ export const SHOTS: Key[][] = [
 export const CUTS = SHOTS.slice(1).map((k) => k[0].f);
 export const shot = (F: number) => CUTS.filter((c) => F >= c).length;
 /** the place each shot is in (acting): 0 pier, 1 harbour/plank, 2 smithy, 3 ferry, 4 hull, 5 crowd, 6 Barnaby */
-export const PLACE_OF_SHOT = [4, 0, 1, 1, 1, 2, 3, 4, 5, 6];
+export const PLACE_OF_SHOT = [4, 4, 0, 1, 1, 1, 2, 3, 4, 5, 6];
 export const section = (F: number) => PLACE_OF_SHOT[shot(F)];
 const hsh = (i: number) => { const v = Math.sin(i * 91.7 + 13.1) * 43758.5; return v - Math.floor(v); };
 /** shake: a decaying kick after every hit (pos jitter m, roll deg); punch: a quick fov dip on the strong words */
