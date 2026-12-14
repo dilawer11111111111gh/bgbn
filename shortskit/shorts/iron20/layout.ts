@@ -66,7 +66,7 @@ const along = (keys: Key[], F: number): Shot => {
 const Y = QUAY_Y;
 export const SHOTS: Key[][] = [
   // 0 · "He built a boat out of iron,": old Finn tells it to the lens; behind him Tobias slaps his iron boat and throws his arms up on "iron"
-  [{ f: 0, pos: [-0.35, Y + 1.25, -0.9], target: [0.65, Y + 1.25, -4.4], fov: 52 }, { f: 47, pos: [-0.1, Y + 1.3, -1.5], target: [0.7, Y + 1.3, -4.4], fov: 46 }],
+  [{ f: 0, pos: [0.95, Y + 1.2, 0.5], target: [0.74, Y + 1.25, -4.4], fov: 50 }, { f: 47, pos: [0.9, Y + 1.25, -0.2], target: [0.72, Y + 1.3, -4.4], fov: 48 }],
   // 1 · "solid, heavy, sinking iron.": low on the pier; a slap on "solid", a fist on "heavy"; on "sinking" the lens crashes into his face, the locals behind burst out laughing
   [{ f: 47, pos: [1.0, Y + 0.3, -4.3], target: [1.7, Y + 1.2, -6.6], fov: 66 }, { f: 88, pos: [1.15, Y + 0.4, -4.7], target: [1.65, Y + 1.25, -6.6], fov: 60 },
    { f: 96, pos: [1.05, Y + 1.3, -5.25], target: [1.5, Y + 1.5, -6.4], fov: 46 }, { f: 113, pos: [1.0, Y + 1.32, -5.15], target: [1.5, Y + 1.5, -6.4], fov: 44 }],
