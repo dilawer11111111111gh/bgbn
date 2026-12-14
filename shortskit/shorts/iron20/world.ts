@@ -115,6 +115,9 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
   for (let i = 0; i < 6; i++) { const x = S[0] + 0.3 + i * 0.4; A.box(0.04, 0.6, 0.04, mBeam, x, Y + 1.85, S[1] - 2.25, 0.01); A.box(0.16, 0.08, 0.08, pm("#3c424c"), x, Y + 1.55, S[1] - 2.25, 0.01); }
   for (let i = 0; i < 5; i++) A.put(new THREE.TorusGeometry(0.11, 0.022, 6, 14, Math.PI * 1.4), pm("#4a505a"), [S[0] - 2.4 + i * 0.32, Y + 2.7, S[1] - 2.33], [0, 0, -Math.PI * 0.2]);
   anvil(A, [ANVIL.at[0], Y, ANVIL.at[1]], 0.15);
+  // the glowing iron bar he beats on the anvil ("only knew IRON")
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.05, 0.07), new THREE.MeshStandardMaterial({ color: "#ff9a3a", emissive: new THREE.Color("#ff5a12"), emissiveIntensity: 2.2, roughness: 0.6 }));
+  bar.position.set(ANVIL.at[0] + 0.12, Y + ANVIL.top + 0.025, ANVIL.at[1] + 0.12); bar.rotation.y = 0.35; root.add(bar);
   // a pile of iron plates leaning on the smithy wall (the iron boat's plates come from here)
   for (let i = 0; i < 4; i++) A.box(1.4, 1.0, 0.04, pm("#5d6670", { rough: 0.38, metal: 0.25 }), S[0] - 4.7, Y + 0.5, S[1] + 0.8 + i * 0.07, 0.01, [0.18, Math.PI / 2, 0]);
   const sFerry = signBoard("FERRY", 1.6, 0.55, { bg: "#f2e6cc", fg: "#7a2a1e" }); sFerry.position.set(FERRY.at[0] - 1.5, Y + 2.2, QUAY_FRONT - 0.9); root.add(sFerry);

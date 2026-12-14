@@ -143,7 +143,8 @@ const TOB_PIER: Act = { id: "tobias", at: T_PIER, seed: 1, turnOff: 0.35, look: 
   gests: [[0, "rest"], [32, "up"], [58, "rest"], [92, "gasp"], [104, "head"]], jumps: [[34, 47]], leans: [[92, 117, 0.5]] };
 const TOB_ANVIL: Act = { id: "tobias", at: T_ANVIL, seed: 1, weight: -1, turnOff: -0.3,
   faces: [[0, F.fierce], [286, F.grin], [292, F.fierce], [299, F.grin], [305, F.fierce], [314, F.grin], [321, F.smug], [328, F.fierce], [333, F.proud]], gests: [[0, "rest"], [336, "fists"]] };
-const TOB_HULL: Act = { id: "tobias", at: T_HULL, seed: 1, turnOff: 0.3, look: () => [RAIL_X, m2D(MARKS.tobiasHull[1])], faces: [[0, F.fierce], [413, F.grin], [420, F.fierce], [437, F.grin], [442, F.fierce], [468, F.proud]], gests: [[0, "rest"]], jumps: [[474, 486]] };
+const TOB_HULL: Act = { id: "tobias", at: T_HULL, seed: 1, turnOff: 0.3, look: (f) => (f < 8 || (f >= 26 && f < 60) || f >= 468 ? null : [RAIL_X, m2D(MARKS.tobiasHull[1])]),
+  faces: [[0, F.grin], [8, F.fierce], [17, F.grin], [30, F.proud], [400, F.fierce], [413, F.grin], [420, F.fierce], [437, F.grin], [442, F.fierce], [468, F.proud]], gests: [[0, "rest"], [30, "up"], [400, "rest"]], jumps: [[34, 46], [474, 486]] };
 
 export function tobiasPose(f: number): Pose3 {
   const s = section(f);
@@ -166,8 +167,9 @@ export function tobiasPose(f: number): Pose3 {
   }
   const p0 = actorPose(TOB_HULL, f), turn = p0.turn, c = p0.hips;
   const b = blow(f, BEATS.hullHits), up = local(c, turn, 0.4, 2.1, -0.2), tgt = railAt(MARKS.tobiasHull[1] + 0.1);
-  if (f < 470) { p0.handR = mix3(local(c, turn, 0.6, 0.5, 0.3), mix3(up, tgt, b.down), b.up); p0.handL = mix3(local(c, turn, -0.5, 0.35, 0.3), [tgt[0] - 0.05, tgt[1] + 0.05, tgt[2] - 0.45], 0.85);
+  if (f < 470 && !(f >= 26 && f < 60)) { p0.handR = mix3(local(c, turn, 0.6, 0.5, 0.3), mix3(up, tgt, b.down), b.up); p0.handL = mix3(local(c, turn, -0.5, 0.35, 0.3), [tgt[0] - 0.05, tgt[1] + 0.05, tgt[2] - 0.45], 0.85);
     p0.lean = [0.1 + 0.12 * b.down, -0.08 * b.up * (1 - b.down)]; p0.hips = [c[0], c[1] - 0.08 * b.down, c[2]]; }
+  else if (f >= 26 && f < 60) { const k = ramp(f, 26, 32); p0.handR = mix3(p0.handR, local(c, turn, 0.75, 2.05, 0.25), k); }   // "out of iron": hammer up, arms out
   else { const k = ramp(f, 470, 476); p0.handR = mix3(p0.handR, local(c, turn, 0.6, 2.0, 0.2), k); }   // hammer raised in triumph
   return p0;
 }
@@ -191,7 +193,7 @@ const PIER_B: Act = { id: "pierB", at: D2(MARKS.pierB), seed: 12, weight: -1, lo
   faces: [[0, F.smug], [14, F.shock], [40, F.dismay], [64, F.wince], [95, F.laugh]],
   gests: [[0, "rest"], [14, "head"], [40, "shrug"], [64, "rest"], [96, "pointR"]], laughs: [[98, 117]], flinch: [62, 75], jumps: [[16, 26]] };
 const PLANK = D2(PLANK_DROP.at);
-const FISH: Act = { id: "fisher", at: D2(MARKS.fisher), seed: 2, turnOff: -0.25, look: (f) => (f >= 222 && f < 238 ? PLANK : null), talks: NARRATOR_TALKS,
+const FISH: Act = { id: "fisher", at: D2(MARKS.fisher), seed: 2, turnOff: -0.25, look: (f) => (f >= 222 && f < 238 ? PLANK : null),
   faces: [[0, F.grin], [222, F.proud], [236, F.laugh], [242, F.smug]], gests: [[0, "back"], [218, "up"], [228, "pointR"], [241, "cross"]], laughs: [[236, 241]], nods: [243, 253, 262] };
 const LOC_A: Act = { id: "localA", at: D2(MARKS.localA), seed: 3, look: (f) => (f < 236 ? PLANK : null),
   faces: [[0, F.curious], [130, F.grin], [150, F.calm], [170, F.grin], [192, F.curious], [222, F.curious], [230, F.laugh], [242, F.smug], [262, { ...F.smug, eyes: "line" }]], gests: [[0, "rest"], [231, "pointR"], [242, "cross"]], laughs: [[230, 241]], nods: [245, 255, 264] };
@@ -208,10 +210,10 @@ const FER_A = ferryWatcher("ferryA", MARKS.ferryA, 21, [[0, F.curious], [352, F.
 const FER_B = ferryWatcher("ferryB", MARKS.ferryB, 22, [[0, F.calm], [356, F.smug], [372, F.worried], [387, F.shock]], [[0, "cross"], [387, "gasp"]]);
 const FER_C = ferryWatcher("ferryC", MARKS.ferryC, 23, [[0, F.curious], [360, F.grin], [378, F.worried], [388, F.dismay]], [[0, "rest"], [388, "palm"]]);
 const HULL_T = T_HULL;
-const HULL_A: Act = { id: "hullA", at: D2(MARKS.hullA), seed: 31, look: () => HULL_T, faces: [[0, F.smug], [413, F.wince], [440, F.smug], [470, F.shock]],
-  gests: [[0, "cross"], [470, "up"]], flinch: BEATS.hullHits, jumps: [[470, 481]] };
-const HULL_B: Act = { id: "hullB", at: D2(MARKS.hullB), seed: 32, weight: -1, look: () => HULL_T, faces: [[0, F.curious], [414, F.wince], [455, F.dismay], [470, F.laugh]],
-  gests: [[0, "rest"], [414, "gasp"], [455, "shrug"], [470, "belly"]], flinch: BEATS.hullHits, laughs: [[472, 488]] };
+const HULL_A: Act = { id: "hullA", at: D2(MARKS.hullA), seed: 31, look: () => HULL_T, faces: [[0, F.curious], [15, F.wince], [26, F.smug], [36, F.shock], [44, F.dismay], [400, F.smug], [413, F.wince], [440, F.smug], [470, F.shock]],
+  gests: [[0, "rest"], [15, "gasp"], [26, "cross"], [36, "head"], [400, "cross"], [470, "up"]], flinch: BEATS.hullHits, jumps: [[470, 481]] };
+const HULL_B: Act = { id: "hullB", at: D2(MARKS.hullB), seed: 32, weight: -1, look: () => HULL_T, faces: [[0, F.smug], [16, F.wince], [28, F.curious], [37, F.laugh], [400, F.curious], [414, F.wince], [455, F.dismay], [470, F.laugh]],
+  gests: [[0, "cross"], [16, "gasp"], [28, "rest"], [37, "belly"], [400, "rest"], [414, "gasp"], [455, "shrug"], [470, "belly"]], flinch: BEATS.hullHits, laughs: [[37, 47], [472, 488]] };
 
 // ---------- the crowd: marches in at the lens (excited), stops and leans in on "sink", rubbing hands ----------
 const CROWD_STEPS = 4, CROWD_DIST = 3.6;   // D
@@ -229,7 +231,7 @@ export const crowdPose = (i: number) => (f: number): Pose3 => {
 };
 
 // ---------- BARNABY on his deck (boat-local D) and his mate: he laughs at the iron boat, then the "king" pose ----------
-const camLocal = (): [number, number] => { const k = SHOTS[8][1].pos, b = BARNABY_BOAT.at; return [m2D(-(k[0] - b[0])), m2D(-(k[2] - b[1]))]; };
+const camLocal = (): [number, number] => { const k = SHOTS[9][1].pos, b = BARNABY_BOAT.at; return [m2D(-(k[0] - b[0])), m2D(-(k[2] - b[1]))]; };
 const BARN: Act = { id: "barnaby", at: D2(MARKS.barnaby), seed: 7, faces: [[0, F.smug], [548, { ...F.smug, eyes: "line", lid: 0.3 }], [558, F.laugh], [578, F.smug], [588, F.proud]],
   gests: [[0, "cross"], [558, "belly"], [580, "hips"]], laughs: [[558, 578]], leans: [[586, 600, -0.45]], nods: [594] };
 const MATE: Act = { id: "mate", at: D2(MARKS.barnabyMate), seed: 8, weight: -1, faces: [[0, F.grin], [560, F.laugh], [580, F.proud]], gests: [[0, "rest"], [560, "belly"], [582, "present"]], laughs: [[561, 579]] };
@@ -241,10 +243,9 @@ const inS = (...ss: number[]) => (f: number) => ss.includes(section(f));
 const A = (a: Act) => (f: number) => actorPose(a, f);
 export const POSES: Entry[] = [
   { id: "tobias", style: TOBIAS.style, pose: tobiasPose, on: "quay", visible: inS(0, 2, 4) },
-  { id: "narrator", style: NARRATOR.style, pose: A(NARR1), on: "quay", visible: inShot(0, 2) },
   { id: "pierA", style: CROWD[0].style, pose: A(PIER_A), on: "quay", visible: inS(0) },
   { id: "pierB", style: CROWD[4].style, pose: A(PIER_B), on: "quay", visible: inS(0) },
-  { id: "fisher", style: NARRATOR.style, pose: A(FISH), on: "quay", visible: inShot(3) },
+  { id: "fisher", style: FISHER.style, pose: A(FISH), on: "quay", visible: inShot(4) },
   { id: "localA", style: LOCAL_A.style, pose: A(LOC_A), on: "quay", visible: inS(1) },
   { id: "localB", style: LOCAL_B.style, pose: A(LOC_B), on: "quay", visible: inS(1) },
   { id: "apprentice", style: CROWD[1].style, pose: A(APPR), on: "quay", visible: inS(2) },
@@ -258,6 +259,6 @@ export const POSES: Entry[] = [
   { id: "mate", style: LOCAL_A.style, pose: onBoat(MATE), on: "barnaby", visible: inS(6) },
 ];
 /** for checks: the acts (marks, jumps) by id */
-export const ACTS: Record<string, Act> = { narrator: NARR1, pierA: PIER_A, pierB: PIER_B, fisher: FISH, localA: LOC_A, localB: LOC_B, apprentice: APPR, ferryA: FER_A, ferryB: FER_B, ferryC: FER_C, hullA: HULL_A, hullB: HULL_B, barnaby: BARN, mate: MATE };
+export const ACTS: Record<string, Act> = { pierA: PIER_A, pierB: PIER_B, fisher: FISH, localA: LOC_A, localB: LOC_B, apprentice: APPR, ferryA: FER_A, ferryB: FER_B, ferryC: FER_C, hullA: HULL_A, hullB: HULL_B, barnaby: BARN, mate: MATE };
 export const TOBIAS_ACTS = [TOB_PIER, TOB_ANVIL, TOB_HULL];
 export { QUAY_Y, mix };

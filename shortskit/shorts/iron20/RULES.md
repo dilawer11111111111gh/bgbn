@@ -10,3 +10,4 @@
 9. ENERGY AND EXPRESSIONS: big faces that keep changing, jumps, laughs that shake the whole body, wind-ups before every action; nobody stands still. (checks.ts: face changes per second per shot)
 10. REACTIONS: when one character acts, everyone else in frame reacts 2-6 f later with a face and a gesture (gasp, laugh, flinch, jump). (checks.ts: ≥ 2 characters in every shot with people)
 11. LIPS ON THE DIALOGUE (v3 note): the voice is spoken on screen by old Finn the storyteller; while he is in frame his mouth follows the words, one shape per syllable (kit talk()). Every action lands on its word (BEATS in layout.ts are word frames). (checks.ts: LIPS)
+12. EVERY WORD SHOWS WHAT IT SAYS (v4 note: "He → his face, built → down to his hands and tools, a boat → the whole boat, iron → his face"): the camera goes from picture to picture on the words inside a place; the narrator is not shown. (layout.ts SHOTS comments: word → picture)
