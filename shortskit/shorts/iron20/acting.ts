@@ -2,10 +2,11 @@
 // Every pose is a pure function of the frame. Positions in D in the characters' group (origin on the quay at x = z = 0).
 // An actor = a mark + timelines: faces, gestures (hands with overshoot), laughs (body bounce), jumps (crouch → air → squash), flinches.
 import { local, DIM, type Pose3, type V3, type Face } from "../../kit/character/skeleton";
-import { blinkAt, faceChange, ramp, mix, mix3, stepWalk, type StepPlan } from "../../kit/character/motion";
+import { blinkAt, faceChange, ramp, mix, mix3, stepWalk, talk, type StepPlan, type Word } from "../../kit/character/motion";
+import { WORDS } from "./words";
 import type { Style3 } from "../../kit/character/build";
-import { TOBIAS, BARNABY, FISHER, LOCAL_A, LOCAL_B, FACEPALM, CROWD } from "./cast";
-import { MARKS, BEATS, ANVIL, IRON_BOAT, PLANK_DROP, SHOTS, BARNABY_BOAT, shot, section, m2D, D_SCALE, QUAY_Y } from "./layout";
+import { NARRATOR, TOBIAS, BARNABY, FISHER, LOCAL_A, LOCAL_B, FACEPALM, CROWD } from "./cast";
+import { MARKS, BEATS, ANVIL, IRON_BOAT, PLANK_DROP, SHOTS, BARNABY_BOAT, NARRATOR_TALKS, FPS, shot, section, m2D, D_SCALE, QUAY_Y } from "./layout";
 
 export const HAND_R = 0.08 * D_SCALE;
 const D2 = (p: [number, number]): [number, number] => [m2D(p[0]), m2D(p[1])];
@@ -31,9 +32,11 @@ export const F = {
 };
 
 // ---------- gestures: hand targets in the body's own frame (right, up, front), D from the hips ----------
-type Gest = "rest" | "up" | "pointR" | "head" | "palm" | "belly" | "cross" | "gasp" | "shrug" | "fists" | "hips" | "thumbs" | "rub" | "back" | "swingL" | "swingR";
+type Gest = "thumbBack" | "present" | "rest" | "up" | "pointR" | "head" | "palm" | "belly" | "cross" | "gasp" | "shrug" | "fists" | "hips" | "thumbs" | "rub" | "back" | "swingL" | "swingR";
 const G: Record<Gest, { R: V3; L: V3 }> = {
   rest: { R: [0.55, 0.38, 0.12], L: [-0.55, 0.36, 0.12] },
+  thumbBack: { R: [0.75, 1.55, -0.35], L: [-0.5, 0.45, 0.2] },   // thumb over the shoulder at what is behind him
+  present: { R: [1.05, 1.15, 0.55], L: [-1.05, 1.15, 0.55] },    // both palms open to the side: "look at this"
   up: { R: [1.05, 1.55, 0.3], L: [-1.05, 1.55, 0.3] },          // arms thrown up and out
   pointR: { R: [0.95, 1.15, 0.85], L: [-0.5, 0.4, 0.15] },      // points ahead-right (at the camera side)
   head: { R: [0.42, 1.98, 0.28], L: [-0.42, 1.98, 0.28] },      // hands on the head
@@ -54,8 +57,11 @@ const G: Record<Gest, { R: V3; L: V3 }> = {
 const backOut = (t: number) => { const c = 1.9, u = Math.min(1, Math.max(0, t)) - 1; return 1 + (c + 1) * u * u * u + c * u * u; };
 type Act = { id: string; at: [number, number]; seed: number; weight?: 1 | -1; turnOff?: number;
   /** the head looks at this point (D) when given; else to the camera */ look?: (f: number) => [number, number] | null;
-  faces: [number, Face][]; gests: [number, Gest][]; laughs?: [number, number][]; jumps?: [number, number][]; flinch?: number[]; leans?: [number, number, number][] };
+  faces: [number, Face][]; gests: [number, Gest][]; laughs?: [number, number][]; jumps?: [number, number][]; flinch?: number[]; leans?: [number, number, number][];
+  /** lips follow the voice in these spans */ talks?: [number, number][]; /** a big nod (head down and up, 8 f) at these frames */ nods?: number[] };
 
+/** the voice as frames (for the lips) */
+const VOICE: Word[] = WORDS.map((w) => ({ t: w.t, f0: Math.round(w.s * FPS), f1: Math.round(w.e * FPS) }));
 const keyAt = <T,>(keys: [number, T][], f: number) => { let i = 0; while (i < keys.length - 1 && f >= keys[i + 1][0]) i++; return i; };
 const faceAt = (a: Act, f: number): Face => { const i = keyAt(a.faces, f), [k, cur] = a.faces[i], prev = a.faces[Math.max(0, i - 1)][1]; return i === 0 ? cur : faceChange(prev, cur, ramp(f, k, k + 6)); };
 const gestAt = (a: Act, f: number) => { const i = keyAt(a.gests, f), [k, cur] = a.gests[i], prev = a.gests[Math.max(0, i - 1)][1], t = i === 0 ? 1 : backOut((f - k) / 7);
@@ -88,8 +94,13 @@ export function actorPose(a: Act, f: number, o: { handR?: V3; handL?: V3; turn?:
   let face = faceAt(a, f);
   if (lk > 0.3) face = { ...F.laugh, mouthOpen: 0.55 + 0.45 * Math.abs(Math.sin(f * 0.75 + a.seed)) };
   if (fl > 0.35) face = { ...face, blink: 1, mouth: face.mouth === "laugh" ? "laugh" : "teeth" };
+  // TALKING: one mouth shape per syllable from the word times (the user's voice); the head accents every word
+  let accent = 0;
+  if (inSpan(a.talks, f)) { const T = talk(f, VOICE); if (T.talking) face = { ...face, mouth: "talk", talk: T.mouth };
+    const w = VOICE.find((v) => f >= v.f0 && f < v.f1); if (w) accent = Math.exp(-(f - w.f0) / 4) * (w.t.length > 4 ? 1 : 0.5); }
+  let nod = 0; for (const n of a.nods ?? []) { const d = f - n; if (d >= 0 && d < 10) nod = Math.max(nod, Math.sin(Math.PI * d / 10)); }
   face = { ...face, blink: Math.max(face.blink ?? 0, blinkAt(f, blinks(a.seed))) };
-  const head = { turn: hTurn, tilt: 0.05 * sw + 0.22 * lk * (0.6 + 0.4 * Math.sin(f * 0.75)) - 0.1 * fl, dy: -0.06 * fl - 0.04 * squash };
+  const head = { turn: hTurn + 0.08 * accent * Math.sin(f * 0.9 + a.seed), tilt: 0.05 * sw + 0.22 * lk * (0.6 + 0.4 * Math.sin(f * 0.75)) - 0.1 * fl - 0.07 * accent - 0.32 * nod, dy: -0.06 * fl - 0.04 * squash - 0.05 * nod };
   const lean: [number, number] = [0.02 * sw2, -0.14 * lk - 0.12 * fl + 0.13 * leanF];
   if (o.walk) {
     const W = o.walk, up = lift; return { hips: c, turn, lean: [0, 0.05 * W.env + lean[1]], head: { ...head, turn: turn + head.turn },
@@ -130,8 +141,9 @@ const BOAT_D: [number, number] = [m2D(IRON_BOAT.at[0]), m2D(IRON_BOAT.at[1])];
 const TOB_PIER: Act = { id: "tobias", at: T_PIER, seed: 1, turnOff: 0.35, look: (f) => (f < 30 || (f >= 60 && f < 92) ? BOAT_D : null),
   faces: [[0, F.grin], [12, F.proud], [32, F.grin], [60, F.fierce], [80, F.grin], [92, F.shock], [100, F.worried]],
   gests: [[0, "rest"], [32, "up"], [58, "rest"], [92, "gasp"], [104, "head"]], jumps: [[34, 47]], leans: [[92, 117, 0.5]] };
-const TOB_ANVIL: Act = { id: "tobias", at: T_ANVIL, seed: 1, weight: -1, turnOff: -0.3, faces: [[0, F.fierce], [290, F.grin], [300, F.fierce], [315, F.grin], [322, F.fierce], [333, F.proud]], gests: [[0, "rest"], [333, "fists"]], jumps: [[334, 346]] };
-const TOB_HULL: Act = { id: "tobias", at: T_HULL, seed: 1, turnOff: 0.3, look: () => [RAIL_X, m2D(MARKS.tobiasHull[1])], faces: [[0, F.fierce], [478, F.proud]], gests: [[0, "rest"]] };
+const TOB_ANVIL: Act = { id: "tobias", at: T_ANVIL, seed: 1, weight: -1, turnOff: -0.3,
+  faces: [[0, F.fierce], [286, F.grin], [292, F.fierce], [299, F.grin], [305, F.fierce], [314, F.grin], [321, F.smug], [328, F.fierce], [333, F.proud]], gests: [[0, "rest"], [336, "fists"]] };
+const TOB_HULL: Act = { id: "tobias", at: T_HULL, seed: 1, turnOff: 0.3, look: () => [RAIL_X, m2D(MARKS.tobiasHull[1])], faces: [[0, F.fierce], [413, F.grin], [420, F.fierce], [437, F.grin], [442, F.fierce], [468, F.proud]], gests: [[0, "rest"]], jumps: [[474, 486]] };
 
 export function tobiasPose(f: number): Pose3 {
   const s = section(f);
@@ -144,8 +156,9 @@ export function tobiasPose(f: number): Pose3 {
     return p0;
   }
   if (s === 2) {
-    const flick = f >= 333 ? 0 : 1, p0 = actorPose(TOB_ANVIL, f), turn = p0.turn, c = p0.hips;
-    const b = blow(f, BEATS.hits), up = local(c, turn, 0.35, 2.15, -0.2);   // the hammer goes right over and behind his head
+    const flick = f >= 336 ? 0 : 1, p0 = actorPose(TOB_ANVIL, f), turn = p0.turn, c = p0.hips;
+    let b = blow(f, BEATS.hits); const up = local(c, turn, 0.35, 2.15, -0.2);
+    if (f > 310 && f < 328) b = { up: 1, down: f < 318 ? 1 - ramp(f - 310, 1, 8) : 0 };   // "only knew …": the hammer held high, a grin at the lens, then the last blow on "iron"   // the hammer goes right over and behind his head
     if (flick) { p0.handR = mix3(local(c, turn, 0.55, 0.6, 0.35), mix3(up, ANVIL_TOP, b.down), b.up);
       p0.handL = mix3(local(c, turn, -0.45, 0.45, 0.45), [ANVIL_TOP[0] - 0.35, ANVIL_TOP[1], ANVIL_TOP[2] - 0.1], 0.85);
       p0.lean = [0, -0.1 * b.up * (1 - b.down) + 0.16 * b.down]; p0.hips = [c[0], c[1] - 0.08 * b.down, c[2]]; }
@@ -153,9 +166,9 @@ export function tobiasPose(f: number): Pose3 {
   }
   const p0 = actorPose(TOB_HULL, f), turn = p0.turn, c = p0.hips;
   const b = blow(f, BEATS.hullHits), up = local(c, turn, 0.4, 2.1, -0.2), tgt = railAt(MARKS.tobiasHull[1] + 0.1);
-  if (f < 478) { p0.handR = mix3(local(c, turn, 0.6, 0.5, 0.3), mix3(up, tgt, b.down), b.up); p0.handL = mix3(local(c, turn, -0.5, 0.35, 0.3), [tgt[0] - 0.05, tgt[1] + 0.05, tgt[2] - 0.45], 0.85);
+  if (f < 470) { p0.handR = mix3(local(c, turn, 0.6, 0.5, 0.3), mix3(up, tgt, b.down), b.up); p0.handL = mix3(local(c, turn, -0.5, 0.35, 0.3), [tgt[0] - 0.05, tgt[1] + 0.05, tgt[2] - 0.45], 0.85);
     p0.lean = [0.1 + 0.12 * b.down, -0.08 * b.up * (1 - b.down)]; p0.hips = [c[0], c[1] - 0.08 * b.down, c[2]]; }
-  else { const k = ramp(f, 478, 484); p0.handR = mix3(p0.handR, local(c, turn, 0.6, 2.0, 0.2), k); }   // hammer raised in triumph
+  else { const k = ramp(f, 470, 476); p0.handR = mix3(p0.handR, local(c, turn, 0.6, 2.0, 0.2), k); }   // hammer raised in triumph
   return p0;
 }
 /** Tobias's hammer: grip in his right hand, head along the forearm direction away from the shoulder */
@@ -165,6 +178,10 @@ export function tobiasHammer(f: number): { grip: V3; dir: V3 } | null {
   return { grip: h, dir: [d[0] / l, d[1] / l, d[2] / l] };
 }
 
+// ---------- OLD FINN, the storyteller: he SAYS the lines to the lens (lips on the voice), points at what he talks about ----------
+const NARR1: Act = { id: "narrator", at: D2(MARKS.narrator), seed: 9, talks: NARRATOR_TALKS,
+  faces: [[0, F.calm], [12, F.grin], [36, { ...F.shock, mouth: "line" }], [44, F.grin], [113, F.calm], [119, F.grin], [134, F.proud]],
+  gests: [[0, "rest"], [14, "thumbBack"], [34, "shrug"], [46, "rest"], [116, "present"], [140, "rest"]], nods: [21, 119] };
 // ---------- the bystanders: EVERYONE in frame reacts 2-6 f after the action ----------
 const TP = T_PIER;
 const PIER_A: Act = { id: "pierA", at: D2(MARKS.pierA), seed: 11, look: () => TP,
@@ -174,12 +191,12 @@ const PIER_B: Act = { id: "pierB", at: D2(MARKS.pierB), seed: 12, weight: -1, lo
   faces: [[0, F.smug], [14, F.shock], [40, F.dismay], [64, F.wince], [95, F.laugh]],
   gests: [[0, "rest"], [14, "head"], [40, "shrug"], [64, "rest"], [96, "pointR"]], laughs: [[98, 117]], flinch: [62, 75], jumps: [[16, 26]] };
 const PLANK = D2(PLANK_DROP.at);
-const FISH: Act = { id: "fisher", at: D2(MARKS.fisher), seed: 2, turnOff: -0.25, look: (f) => (f < 232 ? PLANK : null),
-  faces: [[0, F.smug], [140, F.grin], [165, F.smug], [185, F.grin], [200, F.fierce], [216, F.grin], [228, F.laugh], [250, F.smug]], gests: [[0, "rest"], [200, "back"], [210, "up"], [228, "belly"], [250, "thumbs"]], laughs: [[228, 250]], jumps: [[208, 216]] };
+const FISH: Act = { id: "fisher", at: D2(MARKS.fisher), seed: 2, turnOff: -0.25, look: (f) => (f >= 222 && f < 238 ? PLANK : null), talks: NARRATOR_TALKS,
+  faces: [[0, F.grin], [222, F.proud], [236, F.laugh], [242, F.smug]], gests: [[0, "back"], [218, "up"], [228, "pointR"], [241, "cross"]], laughs: [[236, 241]], nods: [243, 253, 262] };
 const LOC_A: Act = { id: "localA", at: D2(MARKS.localA), seed: 3, look: (f) => (f < 236 ? PLANK : null),
-  faces: [[0, F.curious], [130, F.laugh], [150, F.grin], [170, F.laugh], [192, F.curious], [226, F.laugh], [242, F.smug]], gests: [[0, "cross"], [226, "pointR"], [242, "thumbs"]], laughs: [[226, 244]], jumps: [[244, 254]] };
+  faces: [[0, F.curious], [130, F.grin], [150, F.calm], [170, F.grin], [192, F.curious], [222, F.curious], [230, F.laugh], [242, F.smug], [262, { ...F.smug, eyes: "line" }]], gests: [[0, "rest"], [231, "pointR"], [242, "cross"]], laughs: [[230, 241]], nods: [245, 255, 264] };
 const LOC_B: Act = { id: "localB", at: D2(MARKS.localB), seed: 4, weight: -1, look: (f) => (f < 236 ? PLANK : null),
-  faces: [[0, F.calm], [138, F.grin], [158, F.laugh], [180, F.smug], [205, F.curious], [227, F.laugh], [244, F.smug]], gests: [[0, "rest"], [227, "belly"], [244, "cross"]], laughs: [[227, 248]], leans: [[244, 276, -0.4]] };
+  faces: [[0, F.calm], [138, F.grin], [158, F.calm], [180, F.smug], [205, F.curious], [223, F.curious], [231, F.laugh], [243, F.smug], [264, { ...F.smug, eyes: "line" }]], gests: [[0, "rest"], [231, "belly"], [243, "cross"]], laughs: [[231, 242]], nods: [244, 254, 263], leans: [[262, 276, -0.25]] };
 const ANV = D2(MARKS.tobiasAnvil);
 const APPR: Act = { id: "apprentice", at: D2(MARKS.apprentice), seed: 5, turnOff: 0.4, look: () => ANV,
   faces: [[0, F.curious], [287, F.wince], [300, F.shock], [314, F.wince], [321, F.smug]], gests: [[0, "rest"], [287, "gasp"], [300, "head"], [321, "shrug"]],
@@ -199,8 +216,8 @@ const HULL_B: Act = { id: "hullB", at: D2(MARKS.hullB), seed: 32, weight: -1, lo
 // ---------- the crowd: marches in at the lens (excited), stops and leans in on "sink", rubbing hands ----------
 const CROWD_STEPS = 4, CROWD_DIST = 3.6;   // D
 const crowdAct = (i: number): Act => ({ id: CROWD[i].id, at: D2(MARKS.crowd[i]), seed: 40 + i, look: (f) => (f > 520 ? BOAT_D : null),
-  faces: [[0, i % 2 ? F.grin : F.proud], [522 + (i % 3), F.smug], [533 + (i % 4), i % 3 === 0 ? F.laugh : F.grin]],
-  gests: [[0, "rest"], [528 + (i % 3) * 2, i % 2 ? "rub" : "pointR"]], leans: [[532 + (i % 3), 560, 0.6]], laughs: i % 3 === 0 ? [[534, 560]] : [] });
+  faces: [[0, i % 2 ? F.grin : F.proud], [518 + (i % 3), F.smug], [532 + (i % 4), i % 3 === 0 ? F.laugh : F.grin]],
+  gests: [[0, "rest"], [520 + (i % 3) * 2, i % 2 ? "rub" : "pointR"]], leans: [[518 + (i % 3), 560, 0.6]], laughs: i % 3 === 0 ? [[533, 560]] : [] });
 const CROWD_ACTS = CROWD.map((_, i) => crowdAct(i));
 const crowdWalk = (i: number): StepPlan => { const to = D2(MARKS.crowd[i]); return { f0: BEATS.walkIn - 6 + (i % 4) * 3, origin: [to[0], to[1] - CROWD_DIST], heading: 0, L: (CROWD_DIST - 0.14) / (CROWD_STEPS - 1), width: 0.17, steps: CROWD_STEPS, height: 1.21, drop: 0.16 }; };
 export const crowdPose = (i: number) => (f: number): Pose3 => {
@@ -212,19 +229,22 @@ export const crowdPose = (i: number) => (f: number): Pose3 => {
 };
 
 // ---------- BARNABY on his deck (boat-local D) and his mate: he laughs at the iron boat, then the "king" pose ----------
-const camLocal = (): [number, number] => { const k = SHOTS[14][1].pos, b = BARNABY_BOAT.at; return [m2D(-(k[0] - b[0])), m2D(-(k[2] - b[1]))]; };
-const BARN: Act = { id: "barnaby", at: D2(MARKS.barnaby), seed: 7, faces: [[0, F.smug], [556, F.laugh], [590, F.smug]], gests: [[0, "cross"], [556, "belly"], [588, "hips"]], laughs: [[556, 588]], jumps: [[590, 599]] };
-const MATE: Act = { id: "mate", at: D2(MARKS.barnabyMate), seed: 8, weight: -1, faces: [[0, F.grin], [559, F.laugh]], gests: [[0, "rest"], [559, "pointR"]], laughs: [[560, 600]] };
+const camLocal = (): [number, number] => { const k = SHOTS[8][1].pos, b = BARNABY_BOAT.at; return [m2D(-(k[0] - b[0])), m2D(-(k[2] - b[1]))]; };
+const BARN: Act = { id: "barnaby", at: D2(MARKS.barnaby), seed: 7, faces: [[0, F.smug], [548, { ...F.smug, eyes: "line", lid: 0.3 }], [558, F.laugh], [578, F.smug], [588, F.proud]],
+  gests: [[0, "cross"], [558, "belly"], [580, "hips"]], laughs: [[558, 578]], leans: [[586, 600, -0.45]], nods: [594] };
+const MATE: Act = { id: "mate", at: D2(MARKS.barnabyMate), seed: 8, weight: -1, faces: [[0, F.grin], [560, F.laugh], [580, F.proud]], gests: [[0, "rest"], [560, "belly"], [582, "present"]], laughs: [[561, 579]] };
 const onBoat = (a: Act) => (f: number) => actorPose(a, f, { turn: towards(a.at, camLocal()) + 0.2 });
 
 type Entry = { id: string; style: Style3; pose: (f: number) => Pose3; on: "quay" | "barnaby"; visible: (f: number) => boolean };
+const inShot = (...ss: number[]) => (f: number) => ss.includes(shot(f));
 const inS = (...ss: number[]) => (f: number) => ss.includes(section(f));
 const A = (a: Act) => (f: number) => actorPose(a, f);
 export const POSES: Entry[] = [
   { id: "tobias", style: TOBIAS.style, pose: tobiasPose, on: "quay", visible: inS(0, 2, 4) },
+  { id: "narrator", style: NARRATOR.style, pose: A(NARR1), on: "quay", visible: inShot(0, 2) },
   { id: "pierA", style: CROWD[0].style, pose: A(PIER_A), on: "quay", visible: inS(0) },
   { id: "pierB", style: CROWD[4].style, pose: A(PIER_B), on: "quay", visible: inS(0) },
-  { id: "fisher", style: FISHER.style, pose: A(FISH), on: "quay", visible: inS(1) },
+  { id: "fisher", style: NARRATOR.style, pose: A(FISH), on: "quay", visible: inShot(3) },
   { id: "localA", style: LOCAL_A.style, pose: A(LOC_A), on: "quay", visible: inS(1) },
   { id: "localB", style: LOCAL_B.style, pose: A(LOC_B), on: "quay", visible: inS(1) },
   { id: "apprentice", style: CROWD[1].style, pose: A(APPR), on: "quay", visible: inS(2) },
@@ -238,6 +258,6 @@ export const POSES: Entry[] = [
   { id: "mate", style: LOCAL_A.style, pose: onBoat(MATE), on: "barnaby", visible: inS(6) },
 ];
 /** for checks: the acts (marks, jumps) by id */
-export const ACTS: Record<string, Act> = { pierA: PIER_A, pierB: PIER_B, fisher: FISH, localA: LOC_A, localB: LOC_B, apprentice: APPR, ferryA: FER_A, ferryB: FER_B, ferryC: FER_C, hullA: HULL_A, hullB: HULL_B, barnaby: BARN, mate: MATE };
+export const ACTS: Record<string, Act> = { narrator: NARR1, pierA: PIER_A, pierB: PIER_B, fisher: FISH, localA: LOC_A, localB: LOC_B, apprentice: APPR, ferryA: FER_A, ferryB: FER_B, ferryC: FER_C, hullA: HULL_A, hullB: HULL_B, barnaby: BARN, mate: MATE };
 export const TOBIAS_ACTS = [TOB_PIER, TOB_ANVIL, TOB_HULL];
 export { QUAY_Y, mix };

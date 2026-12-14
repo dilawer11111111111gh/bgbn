@@ -134,7 +134,6 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
   R.coil([-0.9, Y + 0.01, -12.5], 0.38, 6, 0.02); R.coil([1.2, Y + 0.01, 1.5], 0.32, 5, 0.018); R.coil([-6.2, Y + 0.01, -23.4], 0.4, 6, 0.02);
   // mooring lines from the boats to the bollards
   R.rope([PIER.x1 - 0.25, Y + 0.4, -12], [IRON_BOAT.at[0] - 1.0, Y - 0.2, -10.5], { sag: 0.25, r: 0.02 }); R.rope([PIER.x1 - 0.25, Y + 0.4, -2], [IRON_BOAT.at[0] - 1.0, Y - 0.2, -3.6], { sag: 0.25, r: 0.02 });
-  R.rope([PIER.x0 + 0.25, Y + 0.4, -7], [WOOD_BOATS[0].at[0] + 1.0, Y - 0.3, -6.5], { sag: 0.3, r: 0.02 });
   const ropes = R.mesh(ropeMat("#c9a46a")); root.add(ropes);
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).receiveShadow = true; });
   inkOutline(set, { width: 0.02, min: 2.2, max: 5 });
@@ -219,7 +218,7 @@ export const mountWorld = (scene: THREE.Scene, gl: THREE.WebGLRenderer) => {
       // fisherman's plank: held at the pier edge, dropped on "floats", bobs on the water
       { const k = ramp(F, BEATS.plankDrop, BEATS.plankHit), x = PLANK_DROP.at[0], z = PLANK_DROP.at[1], y0 = Y + 1.95 + 1.2 * Math.sin(Math.PI * k), yw = sea.height(x, z, t) + 0.035;
         const bob = F > BEATS.plankHit ? -0.12 * Math.exp(-(F - BEATS.plankHit) / 10) * Math.cos((F - BEATS.plankHit) * 0.5) : 0;
-        plank.visible = F >= 205 && F < 300; plank.position.set(x + 1.0 * (1 - k), k < 1 ? y0 + (yw - y0) * k * k : yw + bob, z); plank.rotation.set(0.05 * Math.sin(t * 1.6), 0.5 + 2.4 * k, k < 1 ? 1.2 * k : 0.05 * Math.sin(t * 2.1)); }
+        plank.visible = F >= 210 && F < 300; plank.position.set(x + 1.0 * (1 - k), k < 1 ? y0 + (yw - y0) * k * k : yw + bob, z); plank.rotation.set(0.05 * Math.sin(t * 1.6), 0.5 + 2.4 * k, k < 1 ? 1.2 * k : 0.05 * Math.sin(t * 2.1)); }
       // splashes: white drops thrown up and falling back (the plank, the sinking ferry)
       { const pos = splashGeo.attributes.position as THREE.BufferAttribute; let n = 0;
         for (const s of SPLASH) { const d = (F - s.f) / 30; if (d < 0 || d > 1.1) continue;

@@ -24,6 +24,7 @@ export const PLANK_DROP = { at: [-2.6, -8.7] as [number, number] };   // the pla
 // ---------- cast marks (m, on the quay / pier deck) ----------
 export const MARKS = {
   tobiasPier: [1.5, -6.4] as [number, number],    // on the pier by the iron boat
+  narrator: [0.3, -3.4] as [number, number],      // old Finn, the storyteller, on the pier in front of the iron boat (shots 0 and 2)
   tobiasAnvil: [-9.55, -23.55] as [number, number],
   tobiasHull: [1.55, -9.3] as [number, number],
   pierA: [-0.35, -8.7] as [number, number], pierB: [0.55, -9.5] as [number, number],          // two locals behind Tobias in the hook (they gasp, then laugh)
@@ -35,16 +36,19 @@ export const MARKS = {
   barnaby: [0.6, -0.2] as [number, number], barnabyMate: [-0.5, 0.7] as [number, number],   // on his boat's deck (boat-local, m)
 };
 
-// ---------- timing (frames, from the word times) ----------
+// ---------- timing (frames, from the word times: iron/words.json × 30) ----------
+// v3 (user notes: "acting must match the script", "lips on the dialogue", "too many cuts"): ONE shot per line of the script, every action on its word.
 export const BEATS = {
-  slap: 10, jump: [32, 50] as [number, number], present: [32, 56] as [number, number], knock1: 60, knock2: 73, worry: 92, laughA: 96,
-  plankDrop: 214, plankHit: 224, nod: 242,
-  hits: [285, 298, 312, 329], ferryRot: 383,
-  hullHits: [412, 424, 436, 452, 467, 478], walkIn: 488, lean: 532, barnabyLaugh: 556, barnabyKing: 594,
+  slap: 10, jump: [32, 50] as [number, number], present: [32, 56] as [number, number], knock1: 60, knock2: 73, worry: 92, laughA: 97,   // "solid" 60, "heavy" 73, "sinking" 92, "iron." 97
+  plankDrop: 218, plankHit: 228, nod: 242,                     // "Wood" 220: thrown, lands on "floats" 228; "everybody knows that" 242-271
+  hits: [285, 298, 310, 331], ferryRot: 383,                   // "Tobias" 285, "black-" 298, "-smith" 310, "iron" 331; "rotted" 383
+  hullHits: [412, 424, 436, 453, 467], walkIn: 488, lean: 518, barnabyLaugh: 558, barnabyKing: 588,   // "hammered" 412 … "plates" 467; "watch" 518; "Barnaby" 558; "king" 594
 };
-/** USER NOTE "fast camera": the camera kicks on every hit (shake) and punches in on the strong words */
-export const SHAKES = [10, 48, 60, 73, 224, 285, 298, 312, 329, 383, 389, 412, 424, 436, 452, 467, 478, 594];
-export const PUNCHES = [38, 92, 152, 205, 242, 329, 383, 467, 532, 558, 594];
+/** the camera kicks only on the hits (shake) and punches in on a few strong words */
+export const SHAKES = [10, 60, 73, 228, 285, 298, 310, 331, 383, 389, 412, 424, 436, 453, 467, 594];
+export const PUNCHES = [38, 60, 73, 331, 467, 532, 594];
+/** the narrator (old Finn) is on screen and speaks in these spans: his lips follow the words */
+export const NARRATOR_TALKS: [number, number][] = [[0, 47], [113, 212], [212, 276]];
 
 // ---------- the camera: pure function of the frame; 15 shots, each one a fast move ----------
 export type Shot = { pos: [number, number, number]; target: [number, number, number]; fov: number; roll: number };
@@ -61,44 +65,38 @@ const along = (keys: Key[], F: number): Shot => {
 };
 const Y = QUAY_Y;
 export const SHOTS: Key[][] = [
-  // 0 · hook: crash in on Tobias slapping his iron boat (low angle, wide → tight in 8 f), the two locals behind him gasp
-  [{ f: 0, pos: [-0.7, Y + 0.7, -2.6], target: [1.5, Y + 1.0, -6.6], fov: 98 }, { f: 8, pos: [0.3, Y + 1.0, -4.5], target: [1.5, Y + 1.05, -6.6], fov: 74 },
-   { f: 30, pos: [0.75, Y + 0.85, -4.3], target: [1.6, Y + 1.0, -6.8], fov: 70, roll: -4 }],
-  // 1 · "iron": from the water, looking up at Tobias jumping with arms out over his boat
-  [{ f: 30, pos: [0.15, Y + 0.25, -4.6], target: [1.6, Y + 1.7, -6.7], fov: 94, roll: 6 }, { f: 60, pos: [0.35, Y + 0.3, -5.0], target: [1.6, Y + 1.6, -6.7], fov: 88, roll: 1 }],
-  // 2 · "solid, heavy": macro of the rivets, his fist knocks, the lens kicks
-  [{ f: 60, pos: [2.0, Y + 0.95, -4.8], target: [1.95, Y + 0.45, -6.5], fov: 78 }, { f: 90, pos: [1.95, Y + 0.85, -5.2], target: [2.0, Y + 0.4, -6.6], fov: 70 }],
-  // 3 · "sinking": the camera dives to the waterline, tilted; Tobias gulps, the locals behind burst out laughing
-  [{ f: 90, pos: [-0.6, Y + 2.3, -4.2], target: [1.4, Y + 0.9, -6.9], fov: 80 }, { f: 117, pos: [2.75, Y - 0.5, -4.7], target: [1.6, Y + 0.6, -7.6], fov: 88, roll: 14 }],
-  // 4 · harbour wide: fast crane down from the sky over the moored boats to the arch
-  [{ f: 117, pos: [-10, 13, 18], target: [-1, 3, -22], fov: 84 }, { f: 176, pos: [-0.3, Y + 2.6, -13.4], target: [0.4, Y + 3.3, -22], fov: 76 }],
-  // 5 · "every boat was made of wood": racing low along the wooden hulls
-  [{ f: 176, pos: [-2.65, Y - 0.55, 2.5], target: [-4.6, Y + 0.6, -4.5], fov: 90, roll: -5 }, { f: 219, pos: [-2.65, Y - 0.45, -7.5], target: [-4.6, Y + 0.7, -15], fov: 88, roll: 3 }],
-  // 6 · plank splash → whip to the two locals laughing; crash zoom on "everybody"
-  [{ f: 219, pos: [-2.2, Y + 0.6, -6.3], target: [-2.6, 0.1, -8.8], fov: 84 }, { f: 230, pos: [-1.7, Y + 1.15, -6.4], target: [-0.1, Y + 1.0, -9.9], fov: 82 },
-   { f: 242, pos: [-1.5, Y + 1.15, -6.9], target: [-0.1, Y + 1.0, -9.9], fov: 64 }, { f: 276, pos: [-1.2, Y + 1.05, -7.3], target: [0.0, Y + 1.0, -9.9], fov: 60, roll: -3 }],
-  // 7 · the smithy: hero low angle, the camera orbits while he swings, kicked on every blow
-  [{ f: 276, pos: [-8.0, Y + 0.45, -21.7], target: [-9.4, Y + 1.25, -24.0], fov: 94 }, { f: 321, pos: [-10.9, Y + 0.6, -21.9], target: [-9.4, Y + 1.25, -24.0], fov: 88 }],
-  // 8 · "only knew iron": tight on his face, the forge behind
-  [{ f: 321, pos: [-9.3, Y + 1.45, -22.35], target: [-9.55, Y + 1.35, -23.55], fov: 62 }, { f: 344, pos: [-9.35, Y + 1.42, -22.7], target: [-9.55, Y + 1.35, -23.55], fov: 56, roll: 4 }],
-  // 9 · the last ferry: tracking along it from the quay
-  [{ f: 344, pos: [-5.2, Y + 2.0, -23.4], target: [-11.6, Y + 0.2, -20.8], fov: 80 }, { f: 383, pos: [-6.3, Y + 1.6, -23.6], target: [-12.6, Y + 0.0, -20.2], fov: 76 }],
-  // 10 · "rotted away": low on the quay, it sinks; the locals in front grab their heads
-  [{ f: 383, pos: [-6.2, 0.7, -18.6], target: [-12.6, 0.9, -20.2], fov: 94, roll: -8 }, { f: 408, pos: [-6.6, 0.9, -18.9], target: [-12.6, 0.7, -20.4], fov: 90, roll: -3 }],
-  // 11 · "he hammered": from his boat, sparks, kicked on every hit
-  [{ f: 408, pos: [3.35, Y + 1.5, -11.6], target: [1.6, Y + 0.85, -9.3], fov: 80 }, { f: 452, pos: [3.0, Y + 1.55, -10.7], target: [1.6, Y + 0.9, -9.2], fov: 76 }],
-  // 12 · "iron plates": very low on the pier planks, hero angle, two locals behind flinching
-  [{ f: 452, pos: [2.65, Y + 0.1, -7.4], target: [1.6, Y + 1.25, -9.3], fov: 96, roll: 7 }, { f: 488, pos: [2.75, Y + 0.15, -8.3], target: [1.6, Y + 1.2, -9.4], fov: 92, roll: -4 }],
-  // 13 · "the whole harbour came": the crowd marches at the lens, the camera backs away and rises to show the boat
+  // 0 · "He built a boat out of iron,": old Finn tells it to the lens; behind him Tobias slaps his iron boat and throws his arms up on "iron"
+  [{ f: 0, pos: [-0.35, Y + 1.25, -0.9], target: [0.65, Y + 1.25, -4.4], fov: 52 }, { f: 47, pos: [-0.1, Y + 1.3, -1.5], target: [0.7, Y + 1.3, -4.4], fov: 46 }],
+  // 1 · "solid, heavy, sinking iron.": low on the pier; a slap on "solid", a fist on "heavy"; on "sinking" the lens crashes into his face, the locals behind burst out laughing
+  [{ f: 47, pos: [1.0, Y + 0.3, -4.3], target: [1.7, Y + 1.2, -6.6], fov: 66 }, { f: 88, pos: [1.15, Y + 0.4, -4.7], target: [1.65, Y + 1.25, -6.6], fov: 60 },
+   { f: 96, pos: [1.05, Y + 1.3, -5.25], target: [1.5, Y + 1.5, -6.4], fov: 46 }, { f: 113, pos: [1.0, Y + 1.32, -5.15], target: [1.5, Y + 1.5, -6.4], fov: 44 }],
+  // 2 · "You see, in the harbor town of Saltmouth, every boat was made of wood.": Finn opens his hands to the town, the lens lifts over him to the whole harbour, then swoops down along the wooden hulls
+  [{ f: 113, pos: [-0.1, Y + 1.3, -1.4], target: [0.4, Y + 1.35, -3.4], fov: 50 }, { f: 132, pos: [-0.5, Y + 1.7, -0.6], target: [0.2, Y + 1.45, -3.4], fov: 56 },
+   { f: 162, pos: [-1.5, Y + 7.0, 4.5], target: [-2.5, Y + 0.5, -20], fov: 72 }, { f: 188, pos: [-3.0, Y + 3.2, 1.5], target: [-4.6, Y + 0.5, -6], fov: 74 },
+   { f: 212, pos: [-2.75, Y - 0.3, -3.8], target: [-4.5, Y + 0.8, -12], fov: 80 }],
+  // 3 · "Wood floats, everybody knows that.": Finn tosses a plank on "Wood", the lens follows it into the water on "floats", then whips up: all three nod, arms crossed
+  [{ f: 212, pos: [-3.0, Y + 1.25, -5.3], target: [-1.6, Y + 1.55, -8.6], fov: 58 }, { f: 222, pos: [-2.9, Y + 1.2, -5.5], target: [-2.0, Y + 1.4, -8.6], fov: 60 },
+   { f: 230, pos: [-2.7, Y + 0.9, -5.9], target: [-2.6, 0.3, -8.7], fov: 62 }, { f: 238, pos: [-2.7, Y + 0.85, -6.0], target: [-2.6, 0.35, -8.7], fov: 60 },
+   { f: 246, pos: [-2.4, Y + 1.2, -5.7], target: [-0.6, Y + 1.35, -9.2], fov: 62 }, { f: 276, pos: [-1.9, Y + 1.25, -6.3], target: [-0.6, Y + 1.35, -9.2], fov: 52 }],
+  // 4 · "And Tobias the blacksmith only knew iron,": hero angle in the smithy, a blow on every stressed syllable; on "only knew" he holds the hammer up and grins at us; crash in for the last blow on "iron"
+  [{ f: 276, pos: [-8.0, Y + 0.45, -21.7], target: [-9.4, Y + 1.25, -24.0], fov: 94 }, { f: 316, pos: [-10.7, Y + 0.6, -21.9], target: [-9.45, Y + 1.3, -24.0], fov: 86 },
+   { f: 327, pos: [-9.3, Y + 1.45, -22.35], target: [-9.55, Y + 1.4, -23.55], fov: 62 }, { f: 344, pos: [-9.35, Y + 1.42, -22.7], target: [-9.55, Y + 1.38, -23.55], fov: 56, roll: 4 }],
+  // 5 · "so when the town's last ferry rotted away,": behind the townsfolk at the old ferry; on "rotted" the lens whips down to the water as it goes under
+  [{ f: 344, pos: [-5.2, Y + 2.0, -23.4], target: [-11.6, Y + 0.2, -20.8], fov: 80 }, { f: 379, pos: [-6.3, Y + 1.6, -23.6], target: [-12.6, Y + 0.0, -20.2], fov: 76 },
+   { f: 387, pos: [-6.2, 0.7, -18.6], target: [-12.6, 0.9, -20.2], fov: 94, roll: -4 }, { f: 408, pos: [-6.6, 0.9, -18.9], target: [-12.6, 0.7, -20.4], fov: 90, roll: -2 }],
+  // 6 · "he hammered a new one together out of iron plates.": from his boat, a blow on every stressed word; crash in on "plates" as he throws the hammer up
+  [{ f: 408, pos: [3.35, Y + 1.5, -11.6], target: [1.6, Y + 0.85, -9.3], fov: 80 }, { f: 458, pos: [3.0, Y + 1.55, -10.7], target: [1.6, Y + 0.95, -9.2], fov: 74 },
+   { f: 468, pos: [2.65, Y + 1.4, -10.1], target: [1.55, Y + 1.35, -9.3], fov: 62 }, { f: 488, pos: [2.6, Y + 1.45, -10.0], target: [1.55, Y + 1.5, -9.3], fov: 58 }],
+  // 7 · "The whole harbor came to watch it sink,": the crowd marches at the lens; on "watch" they stop and lean in, rubbing their hands
   [{ f: 488, pos: [0.2, Y + 1.2, 2.2], target: [0.0, Y + 0.9, -4.5], fov: 84 }, { f: 543, pos: [-1.3, Y + 3.0, 3.9], target: [2.6, Y + 0.2, -6.0], fov: 86 }],
-  // 14 · Barnaby: crash zoom to his face, then he laughs; a slow orbit
+  // 8 · "his rival Barnaby, the wood boat king,": crash zoom to Barnaby; he laughs on his own name; hands on hips, chest out on "king"
   [{ f: 543, pos: [12.9, Y + 2.6, -10.2], target: [12.9, Y + 1.2, -18.1], fov: 92 }, { f: 552, pos: [12.9, Y + 1.45, -15.0], target: [12.9, Y + 1.05, -18.1], fov: 70 },
-   { f: 600, pos: [13.6, Y + 1.35, -15.5], target: [12.9, Y + 1.05, -18.1], fov: 64, roll: 3 }],
+   { f: 580, pos: [13.3, Y + 1.25, -15.3], target: [12.9, Y + 1.05, -18.1], fov: 66 }, { f: 600, pos: [13.4, Y + 0.95, -15.7], target: [12.9, Y + 1.2, -18.1], fov: 58, roll: 3 }],
 ];
 export const CUTS = SHOTS.slice(1).map((k) => k[0].f);
 export const shot = (F: number) => CUTS.filter((c) => F >= c).length;
 /** the place each shot is in (acting): 0 pier, 1 harbour/plank, 2 smithy, 3 ferry, 4 hull, 5 crowd, 6 Barnaby */
-export const PLACE_OF_SHOT = [0, 0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 6];
+export const PLACE_OF_SHOT = [0, 0, 1, 1, 2, 3, 4, 5, 6];
 export const section = (F: number) => PLACE_OF_SHOT[shot(F)];
 const hsh = (i: number) => { const v = Math.sin(i * 91.7 + 13.1) * 43758.5; return v - Math.floor(v); };
 /** shake: a decaying kick after every hit (pos jitter m, roll deg); punch: a quick fov dip on the strong words */

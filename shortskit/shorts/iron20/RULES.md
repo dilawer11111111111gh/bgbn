@@ -6,6 +6,7 @@
 5. No sound effects: voice only. (mix)
 6. The voice is the user's own recording (iron/audio/voice_clean.mp3). (mix)
 7. Word-by-word captions always on.
-8. FAST CAMERA (note after the first cut: "too slow, only straight camera"): a cut at least every 1.6 s, crash zooms, whips, low and tilted angles, a kick of shake on every hit, a punch-in on the strong words. (checks.ts: FAST CAMERA)
+8. CUTS ON THE SCRIPT (v3 note: "too many cuts, nothing matches the script"; replaces "a cut every 1.6 s"): one shot per line of the script (7-10 cuts in 20 s), every cut on a word boundary; inside a shot the camera keeps moving (crash-ins, whips, lifts) on the strong words. (checks.ts: CUTS ON THE SCRIPT)
 9. ENERGY AND EXPRESSIONS: big faces that keep changing, jumps, laughs that shake the whole body, wind-ups before every action; nobody stands still. (checks.ts: face changes per second per shot)
 10. REACTIONS: when one character acts, everyone else in frame reacts 2-6 f later with a face and a gesture (gasp, laugh, flinch, jump). (checks.ts: ≥ 2 characters in every shot with people)
+11. LIPS ON THE DIALOGUE (v3 note): the voice is spoken on screen by old Finn the storyteller; while he is in frame his mouth follows the words, one shape per syllable (kit talk()). Every action lands on its word (BEATS in layout.ts are word frames). (checks.ts: LIPS)

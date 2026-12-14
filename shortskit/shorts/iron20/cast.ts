@@ -37,5 +37,10 @@ export const CROWD: CastMember[] = [
   local("c5", { stripeA: "#1E9AA0", bandana: "#E13525" }), local("c6", { stripeA: "#D8622E", hat: { t: "straw", color: "#F1D38A", band: "#22407E" }, hair: { color: "#5A3A22", theta: 0.7 } }),
   local("c7", { hat: null, hair: { color: "#C8622A", theta: 0.7, tufts: 4 }, clothes: [{ t: "plain", color: "#2F62C9" }, { t: "panel", s0: 0.1, s1: 1.0, a: 0.5, color: "#F4ECDF" }] }),
 ];
+/** OLD FINN the storyteller (narrator on screen, lips follow the voice): grey hair, dark-green tricorn with cream trim, green coat open over a cream shirt, brown belt */
+export const NARRATOR: CastMember = { id: "narrator",
+  style: { ...BASE, width: 1.05, hat: { t: "tricorn", color: "#2E4A36", trim: "#F4ECDF" }, hair: { color: "#B9B4AC", theta: 0.75, tufts: 4 },
+    clothes: [{ t: "plain", color: "#2F7A5A" }, { t: "open", s0: 0.3, s1: 1.25, a0: 0.12, a1: 0.28, inner: "#F4ECDF" }, { t: "band", s0: 0.42, s1: 0.52, color: "#5A3A22" }] },
+  face: { eyes: "moon", lid: 0.45, mouth: "smile", brows: { ang: 0.1, height: 0.03 }, eyesY: 0.03 } };
 /** every colour any costume uses (checks.ts scans them for gold) */
-export const ALL = [TOBIAS, BARNABY, FISHER, LOCAL_A, LOCAL_B, FACEPALM, ...CROWD];
+export const ALL = [NARRATOR, TOBIAS, BARNABY, FISHER, LOCAL_A, LOCAL_B, FACEPALM, ...CROWD];
