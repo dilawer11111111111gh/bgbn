@@ -44,8 +44,8 @@ const goldLine = `GOLD (user rule 3): ${colours.length} costume colours scanned,
 // USER NOTE v3 "too many cuts, nothing matches the script" (rule 8): 7-10 cuts, every cut on a word boundary (±6 f), the camera still moves inside each shot
 const wf = WORDS.flatMap((w) => [Math.round(w.s * 30), Math.round(w.e * 30)]), offWord = CUTS.filter((c) => !wf.some((x) => Math.abs(x - c) <= 6));
 const mot: number[] = []; for (let F = 1; F < FRAMES; F++) if (!CUTS.includes(F)) mot.push(screenMotion(cam(F - 1), cam(F), HEIGHT)); mot.sort((a, b) => a - b);
-const med = mot[Math.floor(mot.length / 2)], fastOk = CUTS.length <= 20 && offWord.length === 0 && med >= 3;
-const fastLine = `CUTS ON THE SCRIPT (rule 8): ${CUTS.length} cuts (≤ 20 in 59 s), off a word: ${offWord.join(", ") || "none"}, median motion ${med.toFixed(1)} px/f (≥ 3) → ${fastOk ? "PASS" : "FAIL"}`;
+const med = mot[Math.floor(mot.length / 2)], fastOk = CUTS.length <= 20 && offWord.length === 0 && med >= 12;
+const fastLine = `CUTS ON THE SCRIPT (rule 8): ${CUTS.length} cuts (≤ 20 in 59 s), off a word: ${offWord.join(", ") || "none"}, median motion ${med.toFixed(1)} px/f (≥ 12, user note "zero energy") → ${fastOk ? "PASS" : "FAIL"}`;
 // USER RULE "lips on the speaker" (rule 11): on every word of his lines the speaker is visible with a talk mouth (≥ 80 % of the frames), and nobody else talks then
 let said = 0, lips = 0, wrong = 0; const lipLines: string[] = [];
 for (const [id, spans] of Object.entries(TALKS)) { const P = POSES.find((q) => q.id === id)!; for (const [a, b] of spans) { let s1 = 0, l1 = 0;

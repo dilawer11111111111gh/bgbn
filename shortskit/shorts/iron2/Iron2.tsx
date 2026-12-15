@@ -10,7 +10,7 @@ import { addSkeletonOverlay, skeletonDebugDefault } from "../../kit/character/de
 import { mountWorld } from "./world";
 import { POSES, tobiasTool, barnabyProp, barnabyPose } from "./acting";
 import { Diagram } from "./Diagram";
-import { cam as camAt, WIDTH, HEIGHT, FPS, BEATS } from "./layout";
+import { cam as camAt, WIDTH, HEIGHT, FPS, BEATS, shot } from "./layout";
 import { WORDS } from "./words";
 
 export type Iron2Props = { skeleton?: boolean; captions?: boolean; audio?: boolean; noChars?: boolean };
@@ -34,7 +34,8 @@ const Inner: React.FC<{ skeleton: boolean; noChars: boolean }> = ({ skeleton, no
       const camD = parent.worldToLocal(cam.position.clone()), qInv = parent.getWorldQuaternion(new THREE.Quaternion()).invert();
       const keyD = new THREE.Vector3(...e.character.key.dir).applyQuaternion(qInv);
       const env: Env = { cam: [camD.x, camD.y, camD.z], light: [keyD.x, keyD.y, keyD.z], shadow: e.character.shadow, shadowStrength: e.character.shadowStrength, shadowLength: e.character.shadowLength };
-      const g = buildCharacter(c.pose(F), c.style, env); if (skeleton) addSkeletonOverlay(g); parent.add(g); made.push({ g, parent }); }
+      const q = F - (F % 2), Fq = shot(q) === shot(F) ? q : F;   // v5: characters move on twos (snappy cartoon timing), the camera stays smooth
+      const g = buildCharacter(c.pose(Fq), c.style, env); if (skeleton) addSkeletonOverlay(g); parent.add(g); made.push({ g, parent }); }
     // props in hands (lit like the world, inked by their dark colours): Tobias's hammer or axe, Barnaby's tickets or coin, the tickets flying on "Impossible!"
     const add = (g: THREE.Group) => { g.traverse((o) => { o.castShadow = true; }); W.chars.add(g); made.push({ g, parent: W.chars }); };
     const tool = noChars ? null : tobiasTool(F);

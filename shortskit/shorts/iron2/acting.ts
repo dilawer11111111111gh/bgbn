@@ -72,7 +72,7 @@ const G: Record<Gest, { R: V3; L: V3 }> = {
   fistShake: { R: [0.5, 1.6, 0.55], L: [-0.5, 1.5, 0.55] },      // both fists up, shaking (furious)
 };
 /** overshoot easing (back-out): arrives fast, passes the mark and settles */
-const backOut = (t: number) => { const c = 1.9, u = Math.min(1, Math.max(0, t)) - 1; return 1 + (c + 1) * u * u * u + c * u * u; };
+const backOut = (t: number) => { const c = 2.6, u = Math.min(1, Math.max(0, t)) - 1; return 1 + (c + 1) * u * u * u + c * u * u; };
 type Act = { id: string; at: [number, number]; seed: number; weight?: 1 | -1; turnOff?: number;
   /** the head looks at this point (D) when given; else to the camera */ look?: (f: number) => [number, number] | null;
   faces: [number, Face][]; gests: [number, Gest][]; laughs?: [number, number][]; jumps?: [number, number][]; flinch?: number[]; leans?: [number, number, number][];
@@ -82,8 +82,8 @@ type Act = { id: string; at: [number, number]; seed: number; weight?: 1 | -1; tu
 /** the voice as frames (for the lips) */
 const VOICE: Word[] = WORDS.map((w) => ({ t: w.t, f0: Math.round(w.s * FPS), f1: Math.round(w.e * FPS) }));
 const keyAt = <T,>(keys: [number, T][], f: number) => { let i = 0; while (i < keys.length - 1 && f >= keys[i + 1][0]) i++; return i; };
-const faceAt = (a: Act, f: number): Face => { const i = keyAt(a.faces, f), [k, cur] = a.faces[i], prev = a.faces[Math.max(0, i - 1)][1]; return i === 0 ? cur : faceChange(prev, cur, ramp(f, k, k + 6)); };
-const gestAt = (a: Act, f: number) => { const i = keyAt(a.gests, f), [k, cur] = a.gests[i], prev = a.gests[Math.max(0, i - 1)][1], t = i === 0 ? 1 : backOut((f - k) / 7);
+const faceAt = (a: Act, f: number): Face => { const i = keyAt(a.faces, f), [k, cur] = a.faces[i], prev = a.faces[Math.max(0, i - 1)][1]; return i === 0 ? cur : faceChange(prev, cur, ramp(f, k, k + 2)); };
+const gestAt = (a: Act, f: number) => { const i = keyAt(a.gests, f), [k, cur] = a.gests[i], prev = a.gests[Math.max(0, i - 1)][1], t = i === 0 ? 1 : backOut((f - k) / 3.5);
   return { R: mix3(G[prev].R, G[cur].R, t), L: mix3(G[prev].L, G[cur].L, t), name: cur }; };
 const blinks = (seed: number) => Array.from({ length: 9 }, (_, i) => Math.round(18 + i * 61 + 23 * Math.sin(seed * 7.7 + i * 3.1)));
 const inSpan = (sp: [number, number][] | undefined, f: number) => (sp ?? []).find(([a, b]) => f >= a && f < b);
@@ -92,19 +92,24 @@ const inSpan = (sp: [number, number][] | undefined, f: number) => (sp ?? []).fin
 export function actorPose(a: Act, f: number, o: { handR?: V3; handL?: V3; turn?: number; at?: [number, number]; walk?: ReturnType<typeof stepWalk>; heading?: number } = {}): Pose3 {
   const at = o.at ?? a.at, w = a.weight ?? 1, sh = shot(f);
   const turn = o.turn ?? towards(at, camOf(sh)) + (a.turnOff ?? 0);
-  const sw = Math.sin(f * 0.11 + a.seed), sw2 = Math.sin(f * 0.07 + a.seed * 2.3);   // never frozen: breathing and drift
+  const sw = Math.sin(f * 0.19 + a.seed), sw2 = Math.sin(f * 0.13 + a.seed * 2.3);   // never frozen: breathing and drift
+  // ENERGY (user note v5 "zero energy, slow motion"): every face change is a TAKE: a quick jolt of the whole body (pop up, snap back, head jerk)
+  const fk = a.faces[keyAt(a.faces, f)][0], gk = a.gests[keyAt(a.gests, f)][0], dTake = f - Math.max(fk, gk), take = fk > 0 && dTake >= 0 && dTake < 12 ? Math.exp(-dTake / 3) * Math.sin(Math.min(Math.PI, dTake * 0.9 + 0.6)) : 0;
   // jump: crouch (5 f) → air (parabola, 0.65 D) → squash (5 f)
   let lift = 0, squash = 0; const J = inSpan(a.jumps, f);
   if (J) { const [j0, j1] = J, u = (f - j0) / (j1 - j0); lift = 0.65 * 4 * u * (1 - u); }
   for (const [j0, j1] of a.jumps ?? []) { if (f >= j0 - 5 && f < j0) squash = Math.max(squash, 0.18 * Math.sin(Math.PI * (f - j0 + 5) / 5)); if (f >= j1 && f < j1 + 6) squash = Math.max(squash, 0.2 * Math.sin(Math.PI * (f - j1) / 6)); }
   // laugh: the whole body bounces, head thrown back, lean back
-  const Lg = inSpan(a.laughs, f), lk = Lg ? ramp(f, Lg[0], Lg[0] + 4) * (1 - ramp(f, Lg[1] - 5, Lg[1])) : 0, bounce = lk * 0.09 * Math.abs(Math.sin(f * 0.75 + a.seed));
+  const Lg = inSpan(a.laughs, f), lk = Lg ? ramp(f, Lg[0], Lg[0] + 4) * (1 - ramp(f, Lg[1] - 5, Lg[1])) : 0, bounce = lk * 0.16 * Math.abs(Math.sin(f * 0.95 + a.seed));
   // flinch: a hit near them → snap back, shoulders up, eyes shut
   let fl = 0; for (const h of a.flinch ?? []) { const d = f - h; if (d >= 1 && d < 16) fl = Math.max(fl, Math.exp(-(d - 1) / 4)); }
   // lean spans: [f0, f1, amount] → lean forward (+) or back (−)
   let leanF = 0; for (const [l0, l1, amt] of a.leans ?? []) leanF += amt * ramp(f, l0, l0 + 6) * (1 - ramp(f, l1, l1 + 6));
-  const g = gestAt(a, f), wob = (k: number): V3 => [0.03 * Math.sin(f * 0.21 + k + a.seed), 0.04 * Math.sin(f * 0.17 + k * 2 + a.seed), 0];
-  const flUp: V3 = [0, 0.35 * fl, -0.1 * fl];
+  const g = gestAt(a, f), wob = (k: number): V3 => [0.06 * Math.sin(f * 0.33 + k + a.seed), 0.08 * Math.sin(f * 0.29 + k * 2 + a.seed), 0];
+  // TALKING: the head, the body and the hands punch every word (strong words more)
+  let accent = 0; const talking = !!inSpan(a.talks, f);
+  if (talking) { const w = VOICE.find((v) => f >= v.f0 - 1 && f < v.f1); if (w) accent = Math.exp(-Math.max(0, f - w.f0 + 1) / 3) * (w.t.replace(/[^a-z]/gi, "").length > 3 ? 1 : 0.6); }
+  const flUp: V3 = [0.12 * accent, 0.35 * fl + 0.32 * accent + 0.15 * take, -0.1 * fl + 0.38 * accent];
   const hips: V3 = o.walk ? o.walk.hips : [0, 0, 0];
   const c: V3 = o.walk ? [hips[0], hips[1] + lift - squash + bounce, hips[2]] : [at[0], 1.21 + lift - squash + bounce, at[1]];
   const H = (v: V3, k: number): V3 => local(c, turn, v[0] + wob(k)[0] + flUp[0] * (k ? -1 : 1), v[1] + wob(k)[1] + flUp[1], v[2] + flUp[2]);
@@ -113,15 +118,14 @@ export function actorPose(a: Act, f: number, o: { handR?: V3; handL?: V3; turn?:
   let face = faceAt(a, f);
   if (lk > 0.3) face = { ...F.laugh, mouthOpen: 0.55 + 0.45 * Math.abs(Math.sin(f * 0.75 + a.seed)) };
   if (fl > 0.35) face = { ...face, blink: 1, mouth: face.mouth === "laugh" ? "laugh" : "teeth" };
-  // TALKING: one mouth shape per syllable from the word times (the user's voice); the head accents every word
-  let accent = 0;
-  if (inSpan(a.talks, f)) { const T = talk(f, VOICE); if (T.talking) face = { ...face, mouth: "talk", talk: T.mouth };
-    const w = VOICE.find((v) => f >= v.f0 && f < v.f1); if (w) accent = Math.exp(-(f - w.f0) / 4) * (w.t.length > 4 ? 1 : 0.5); }
+  // one mouth shape per syllable from the word times (the user's voice); brows pop on every word
+  if (talking) { const T = talk(f, VOICE); if (T.talking) face = { ...face, mouth: "talk", talk: T.mouth, mouthScale: (face.mouthScale ?? 1) * (1 + 0.25 * accent),
+    brows: { ang: (face.brows?.ang ?? 0) + 0.12 * accent, height: (face.brows?.height ?? 0) + 0.07 * accent } }; }
   let nod = 0; for (const n of a.nods ?? []) { const d = f - n; if (d >= 0 && d < 10) nod = Math.max(nod, Math.sin(Math.PI * d / 10)); }
   const no = inSpan(a.noes, f) ? 0.28 * Math.sin((f - inSpan(a.noes, f)![0]) * 0.7) : 0;
   face = { ...face, blink: Math.max(face.blink ?? 0, blinkAt(f, blinks(a.seed))) };
-  const head = { turn: hTurn + no + 0.08 * accent * Math.sin(f * 0.9 + a.seed), tilt: 0.05 * sw + 0.22 * lk * (0.6 + 0.4 * Math.sin(f * 0.75)) - 0.1 * fl - 0.07 * accent - 0.32 * nod, dy: -0.06 * fl - 0.04 * squash - 0.05 * nod };
-  const lean: [number, number] = [0.02 * sw2, -0.14 * lk - 0.12 * fl + 0.13 * leanF];
+  const head = { turn: hTurn + no + 0.3 * accent * Math.sin(f * 1.7 + a.seed) + 0.25 * take * Math.sin(fk + a.seed), tilt: 0.1 * sw + 0.3 * lk * (0.6 + 0.4 * Math.sin(f * 0.75)) - 0.1 * fl - 0.22 * accent + 0.2 * take - 0.4 * nod, dy: -0.06 * fl - 0.04 * squash - 0.07 * nod + 0.06 * take };
+  const lean: [number, number] = [0.06 * sw2 + 0.08 * accent * Math.sin(f * 1.3 + a.seed), -0.2 * lk - 0.12 * fl + 0.18 * leanF + 0.28 * accent - 0.18 * take];
   if (o.walk) {
     const W = o.walk, up = lift; return { hips: c, turn, lean: [0, 0.05 * W.env + lean[1]], head: { ...head, turn: turn + head.turn },
       footR: { ...W.footR, p: [W.footR.p[0], W.footR.p[1] + up, W.footR.p[2]] }, footL: { ...W.footL, p: [W.footL.p[0], W.footL.p[1] + up, W.footL.p[2]] },
@@ -129,7 +133,7 @@ export function actorPose(a: Act, f: number, o: { handR?: V3; handL?: V3; turn?:
   }
   const p = stance({ at, turn, weight: w, open: 0.12 + 0.1 * Math.abs(sw2), lean, head, y: lift, handR: [0, 0, 0], handL: [0, 0, 0], handRAt: o.handR ?? H(g.R, 0), handLAt: o.handL ?? H(g.L, 1),
     elbowR: g.name === "hips" ? dl(turn, 1, 0, -0.6) : undefined, elbowL: g.name === "hips" ? dl(turn, -1, 0, -0.6) : undefined, face });
-  p.hips = [p.hips[0], p.hips[1] - squash + bounce, p.hips[2]];
+  p.hips = [p.hips[0], p.hips[1] - squash + bounce - 0.07 * accent + 0.1 * take, p.hips[2]];
   return p;
 }
 

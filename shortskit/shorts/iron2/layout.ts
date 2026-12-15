@@ -1,6 +1,7 @@
 // Iron2 · LAYOUT: THE IRON BOAT (part 2, 59 s). Where everything is and when, as plain numbers and pure functions (no three.js).
 // World in metres: y = 0 sea level, the quay is at y = QUAY_Y. Characters work in D (1 D = D_SCALE m). Frames come from the user's voice (words.ts × 30).
 // User rules: every word shows what it says; a dialogue line = the speaking character on screen with lips on exactly his words; cuts only on word boundaries.
+import { WORDS } from "./words";
 export const FPS = 30, FRAMES = 1775, WIDTH = 1080, HEIGHT = 1920;
 export const D_SCALE = 0.5;
 export const m2D = (m: number) => m / D_SCALE;
@@ -88,7 +89,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const along = (keys: Key[], F: number): Shot => {
   let i = 0; while (i < keys.length - 2 && F > keys[i + 1].f) i++;
   const a = keys[i], b = keys[i + 1], k = Math.min(1, Math.max(0, (F - a.f) / (b.f - a.f)));
-  const e = b.f - a.f <= 12 ? expo(k) : 0.85 * ease(k) + 0.15 * k;
+  const e = b.f - a.f <= 12 ? expo(k) : 0.6 * expo(k) + 0.4 * ease(k);   // v5: every move starts fast
   return { pos: [0, 1, 2].map((j) => lerp(a.pos[j], b.pos[j], e)) as V, target: [0, 1, 2].map((j) => lerp(a.target[j], b.target[j], e)) as V,
     fov: lerp(a.fov, b.fov, e), roll: lerp(a.roll ?? 0, b.roll ?? 0, e) };
 };
@@ -101,7 +102,7 @@ export const SHOTS: Key[][] = [
   // 0 · "Everyone | came to watch | his boat | sink.": along the faces of the crowd → whip onto the iron boat on its slipway → crane up, the crowd mocks in the front
   [K(0, [-3.6, Y + 1.55, -20.9], [-2.4, Y + 1.4, -24.2], 56), K(40, [-0.2, Y + 1.5, -20.9], [-0.2, Y + 1.35, -24.4], 60)],
   // 1 · "his boat | sink.": cut to the pier: the whole iron boat on its slipway, the lens rises over it
-  [K(40, [2.6, Y + 2.2, -14.6], [6.8, Y + 1.6, -24.0], 70), K(52, [2.5, Y + 2.8, -14.0], [6.8, Y + 1.4, -24.0], 62), K(91, [2.4, Y + 3.4, -13.4], [6.8, Y + 1.1, -24.0], 58)],
+  [K(40, [2.6, Y + 2.2, -14.6], [6.8, Y + 1.6, -24.0], 74), K(52, [3.4, Y + 1.5, -17.2], [6.8, Y + 1.8, -24.0], 66), K(91, [2.2, Y + 3.6, -13.0], [6.8, Y + 1.1, -24.0], 58, 3)],
   // 1 · "Tobias | the blacksmith | had built | a boat | out of iron.": his face (land side, the hull behind him) → pull back → down to his hand on the hull → crane up over the whole boat → back down, the knock on "iron"
   [K(91, [6.7, Y + 1.55, -27.75], face(M.tobias, 1.48), 46), K(100, [6.75, Y + 1.5, -27.85], face(M.tobias, 1.45), 48), K(121, [7.3, Y + 1.3, -28.25], face(M.tobias, 1.2), 64),
    K(131, [7.2, Y + 1.25, -27.55], [6.6, Y + 1.1, -25.4], 56), K(160, [7.6, Y + 7.2, -28.3], [7.0, Y + 1.6, -23.2], 84),
@@ -121,7 +122,7 @@ export const SHOTS: Key[][] = [
   // 5 · Pip, at a kid's height, tugs his grandpa's coat: "Grandpa, will it really sink?" (lips)
   [K(493, [1.35, Y + 0.95, -20.7], [0.45, Y + 1.05, -22.7], 58), K(561, [1.15, Y + 1.0, -21.15], [0.45, Y + 1.1, -22.7], 50)],
   // 6 · Old Finn: "Iron always sinks, lad. Everybody knows that." (lips) → pull back: the whole crowd nods
-  [K(561, [2.6, Y + 1.55, -21.6], face(M.finn, 1.45), 46), K(625, [2.55, Y + 1.6, -21.55], face(M.finn, 1.42), 44),
+  [K(561, [-0.4, Y + 1.7, -21.5], face(M.finn, 1.45), 50), K(625, [2.55, Y + 1.6, -21.55], face(M.finn, 1.42), 44),
    K(675, [1.6, Y + 2.2, -20.3], [-1.2, Y + 1.2, -24.0], 70)],
   // 7 · "Tobias didn't say a word.": a slow push into his silent face
   [K(675, [5.6, Y + 1.5, -28.1], face(M.tobias, 1.48), 52), K(729, [5.9, Y + 1.5, -27.6], face(M.tobias, 1.5), 36)],
@@ -129,8 +130,8 @@ export const SHOTS: Key[][] = [
   [K(729, [5.0, Y + 0.55, -28.1], [6.3, Y + 2.0, -26.4], 62), K(770, [5.1, Y + 0.5, -28.05], [6.25, Y + 2.6, -26.35], 66),
    K(786, [4.5, Y + 1.0, -28.1], [5.4, Y + 0.85, -26.45], 60), K(806, [4.55, Y + 0.95, -28.05], [5.45, Y + 0.75, -26.55], 56)],
   // 9 · "The boat | hit the water, | and it | floated!": from the sea, the boat slides off the quay at the lens → splash → it dips deep … and pops up
-  [K(806, [7.8, 4.2, -2.0], [7.0, 2.6, -22.5], 62), K(838, [7.7, 3.6, -2.6], [7.0, 1.2, -19.5], 64),
-   K(880, [7.6, 3.0, -3.6], [7.0, 0.8, -17.6], 58), K(917, [7.6, 3.6, -3.2], [7.0, 1.6, -17.6], 60)],
+  [K(806, [7.8, 4.2, -2.0], [7.0, 2.6, -22.5], 62), K(834, [7.5, 2.6, -5.8], [7.0, 1.4, -19.5], 68, -3),
+   K(846, [7.4, 2.2, -6.4], [7.0, 0.6, -18.0], 64), K(884, [7.3, 1.4, -8.2], [7.0, 1.0, -17.6], 66, 2), K(917, [8.6, 3.6, -6.6], [7.0, 1.4, -17.6], 60)],
   // 10 · Pip jumps: "It floats!" (lips)
   [K(917, [1.9, Y + 0.85, -20.8], [0.4, Y + 1.1, -22.7], 56), K(959, [1.75, Y + 0.9, -21.0], [0.4, Y + 1.15, -22.7], 50)],
   // 11 · crash zoom on Barnaby: "Impossible!" (lips), his tickets fly
@@ -150,9 +151,9 @@ export const SHOTS: Key[][] = [
   // 16 · "Help?": only his head and hat above the water (lips)
   [K(1580, [19.5, 0.65, -16.1], [17.4, 0.4, -17.3], 46), K(1601, [19.4, 0.7, -16.2], [17.4, 0.45, -17.3], 42)],
   // 17 · Old Finn on the quay, deadpan: "Wood floats, Barnaby. Everybody knows that." (lips); a plank floats by Barnaby's head
-  [K(1601, [18.6, 1.0, -15.2], [16.2, 1.6, -20.6], 58), K(1694, [18.4, 1.05, -15.4], [15.6, 2.1, -21.4], 54)],
+  [K(1601, [18.6, 1.0, -15.2], [16.2, 1.6, -20.6], 58), K(1634, [18.2, 1.0, -16.0], [15.8, 1.9, -21.2], 54), K(1694, [18.7, 1.3, -15.0], [15.6, 2.1, -21.4], 52)],
   // 18 · "Barnaby didn't.": wide: the iron boat floats proud, Barnaby's mast goes under
-  [K(1694, [10.5, 5.5, -1.0], [14.5, 1.4, -20.0], 62), K(1775, [12.0, 4.6, -4.0], [15.0, 1.1, -20.0], 56)],
+  [K(1694, [10.5, 5.5, -1.0], [14.5, 1.4, -20.0], 62), K(1725, [13.2, 2.8, -9.0], [18.0, -0.6, -18.4], 62), K(1775, [13.8, 2.5, -10.6], [17.8, -0.7, -18.0], 56, 3)],
 ];
 /** declared whip pans (not cuts) */
 export const SWEEPS: { f0: number; f1: number }[] = [];
@@ -162,7 +163,13 @@ const hsh = (i: number) => { const v = Math.sin(i * 91.7 + 13.1) * 43758.5; retu
 export const shake = (F: number) => { let x = 0, y = 0, r = 0; for (const h of SHAKES) { const d = F - h; if (d < 0 || d > 14) continue; const a = Math.exp(-d / 3.5);
   x += 0.05 * a * Math.sin(d * 2.9 + hsh(h)); y += 0.06 * a * Math.cos(d * 3.3 + h); r += 0.9 * a * Math.sin(d * 1.1 + h * 0.7); } return { x, y, r }; };
 export const punch = (F: number) => { let k = 0; for (const p of PUNCHES) { const d = F - p; if (d >= -2 && d < 12) k = Math.max(k, d < 1 ? (d + 2) / 3 : Math.exp(-(d - 1) / 4)); } return k; };
-export const cam = (F: number): Shot => { const s = along(SHOTS[shot(F)], F), k = shake(F), p = punch(F);
-  return { pos: [s.pos[0] + k.x, s.pos[1] + k.y, s.pos[2]], target: s.target, fov: s.fov * (1 - 0.12 * p), roll: s.roll + k.r }; };
+/** v5 (user: "zero energy"): the lens KICKS IN on every strong word of the voice (a short dolly toward the subject + a zoom punch), and is always handheld */
+const KICKS = WORDS.filter((w) => w.t.replace(/[^a-z]/gi, "").length >= 4).map((w) => Math.round(w.s * FPS));
+const kick = (F: number) => { let k = 0; for (const h of KICKS) { const d = F - h; if (d >= 0 && d < 14 && shot(h) === shot(F)) k = Math.max(k, d < 2 ? (d + 1) / 2 : Math.exp(-(d - 1) / 4)); } return k; };
+export const cam = (F: number): Shot => { const s = along(SHOTS[shot(F)], F), k = shake(F), p = punch(F), q = kick(F);
+  const dx = s.target[0] - s.pos[0], dy = s.target[1] - s.pos[1], dz = s.target[2] - s.pos[2], L = Math.hypot(dx, dy, dz) || 1, step = Math.min(0.55, 0.16 * L) * q / L;
+  const hx = 0.025 * Math.sin(F * 0.23) + 0.015 * Math.sin(F * 0.61), hy = 0.02 * Math.sin(F * 0.19 + 1) + 0.012 * Math.sin(F * 0.53);
+  return { pos: [s.pos[0] + k.x + hx + dx * step, s.pos[1] + k.y + hy + dy * step, s.pos[2] + dz * step], target: s.target, fov: s.fov * (1 - 0.14 * p - 0.06 * q), roll: s.roll + k.r + 0.6 * Math.sin(F * 0.17) };
+};
 /** the science diagram is on screen in these frames */
 export const DIAGRAM = { f0: 1008, f1: 1252 };
