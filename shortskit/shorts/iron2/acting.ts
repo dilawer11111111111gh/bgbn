@@ -215,7 +215,9 @@ export function tobiasTool(f: number): { kind: "hammer" | "axe"; grip: V3; dir: 
   if (sh === S.axe) { const up = ramp(f, 738, 752), chop = ramp(f, 779, 784);
     const dUp = norm(sub(local(p.hips, p.turn, 0.0, 3.6, -0.9), h)), dDown = norm(sub(ROPE_MID, h)), dRest = norm(sub(h, shoulder));
     return { kind: "axe", grip: h, dir: norm(mix3(mix3(dRest, dUp, up), dDown, chop)) }; }
-  return { kind: "hammer", grip: h, dir: norm(sub(h, shoulder)) };
+  // the hammer hangs head-down in his hand, and swings up along the forearm only for a blow (never across his face)
+  const b = sh === S.tob ? blow(f, [BEATS.slapHull, BEATS.knockIron]) : { up: 0, down: 0 };
+  return { kind: "hammer", grip: h, dir: norm(mix3([0.15 * Math.sin(p.turn), -1, 0.15 * Math.cos(p.turn)], norm(sub(h, shoulder)), b.up)) };
 }
 
 // ---------- OLD FINN and PIP ----------
